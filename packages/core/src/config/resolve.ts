@@ -1,0 +1,102 @@
+import { readFileSync, existsSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { CliError } from '../errors.js'
+
+export interface ResolvedConfig {
+  profile: string
+  baseUrl: string
+  apiUrl: string
+  tenantId: number
+  timeoutMs: number
+  /** 配置来源快照，auth status 展示用 */
+  sources: Record<string, 'flag' | 'env' | 'file' | 'default'>
+}
+
+export interface ConfigInputs {
+  profile?: string
+  baseUrl?: string
+  apiUrl?: string
+  tenantId?: number
+  timeoutMs?: number
+  /** env 文件查找根目录（默认 cwd） */
+  cwd?: string
+  /** 进程环境变量（默认 process.env，测试可注入） */
+  env?: Record<string, string | undefined>
+}
+
+const DEFAULT_TIMEOUT_MS = 15000
+
+/**
+ * 配置优先级链（DESIGN.md §7.1）：
+ * flag > 进程环境变量(YUDAO_*) > profile env 文件(.env.<profile>，兼容 VITE_*) > 默认值
+ */
+export function resolveConfig(inputs: ConfigInputs = {}): ResolvedConfig {
+  const profile = inputs.profile ?? process.env.YUDAO_PROFILE ?? 'local'
+  const cwd = inputs.cwd ?? process.cwd()
+  const env: Record<string, string | undefined> = inputs.env ?? process.env
+
+  const fileVars = readEnvFile(resolve(cwd, `.env.${profile}`))
+  const sources: ResolvedConfig['sources'] = {}
+
+  const pick = (key: string, opts: { flag?: string; envName: string; fileNames: string[]; fallback?: string }): string | undefined => {
+    if (opts.flag !== undefined) {
+      sources[key] = 'flag'
+      return opts.flag
+    }
+    const envVal = env[opts.envName]
+    if (envVal !== undefined && envVal !== '') {
+      sources[key] = 'env'
+      return envVal
+    }
+    for (const name of opts.fileNames) {
+      if (fileVars[name] !== undefined && fileVars[name] !== '') {
+        sources[key] = 'file'
+        return fileVars[name]
+      }
+    }
+    return opts.fallback
+  }
+
+  const baseUrlRaw = pick('baseUrl', { flag: inputs.baseUrl, envName: 'YUDAO_BASE_URL', fileNames: ['VITE_BASE_URL', 'YUDAO_BASE_URL'] })
+  const apiUrlRaw = pick('apiUrl', { flag: inputs.apiUrl, envName: 'YUDAO_API_URL', fileNames: ['VITE_API_URL', 'YUDAO_API_URL'], fallback: '/admin-api' })
+  const tenantRaw = pick('tenantId', { flag: inputs.tenantId !== undefined ? String(inputs.tenantId) : undefined, envName: 'YUDAO_TENANT_ID', fileNames: ['VITE_TENANT_ID', 'YUDAO_TENANT_ID'] })
+  const timeoutRaw = pick('timeoutMs', { flag: inputs.timeoutMs !== undefined ? String(inputs.timeoutMs) : undefined, envName: 'YUDAO_TIMEOUT', fileNames: ['YUDAO_TIMEOUT'], fallback: String(DEFAULT_TIMEOUT_MS) })
+
+  if (!baseUrlRaw) {
+    throw new CliError('CONFIG_MISSING', `缺少 baseUrl 配置（profile=${profile}）`, { field: 'BASE_URL', profile, flag: 'base-url' })
+  }
+  if (!tenantRaw || Number.isNaN(Number(tenantRaw))) {
+    throw new CliError('CONFIG_MISSING', `缺少或非法的 tenantId 配置（profile=${profile}）`, { field: 'TENANT_ID', profile, flag: 'tenant-id' })
+  }
+
+  const baseUrl = baseUrlRaw.replace(/\/+$/, '')
+  const apiUrl = (apiUrlRaw ?? '/admin-api').startsWith('/') ? (apiUrlRaw ?? '/admin-api') : `/${apiUrlRaw ?? '/admin-api'}`
+  const timeoutMs = Number(timeoutRaw)
+
+  return { profile, baseUrl, apiUrl, tenantId: Number(tenantRaw), timeoutMs, sources }
+}
+
+/** 解析 .env 文件（支持带单引号/双引号值与 # 注释行）；文件不存在返回空对象 */
+export function readEnvFile(path: string): Record<string, string> {
+  if (!existsSync(path)) return {}
+  const vars: Record<string, string> = {}
+  const lines = readFileSync(path, 'utf-8').split(/\r?\n/)
+  for (const line of lines) {
+    const trimmed = line.trim()
+    if (trimmed === '' || trimmed.startsWith('#')) continue
+    const eq = trimmed.indexOf('=')
+    if (eq === -1) continue
+    const key = trimmed.slice(0, eq).trim()
+    let value = trimmed.slice(eq + 1).trim()
+    // 行内注释（仅对未加引号的值生效）
+    if (!value.startsWith('"') && !value.startsWith("'")) {
+      const hashIdx = value.indexOf(' #')
+      if (hashIdx !== -1) value = value.slice(0, hashIdx).trim()
+    }
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+      value = value.slice(1, -1)
+    }
+    vars[key] = value
+  }
+  return vars
+}
