@@ -7,6 +7,14 @@
     "test": "pnpm -r test",
     "test:e2e": "pnpm --filter yudao-system-cli test",
     "test:contract": "YUDAO_CONTRACT_TEST=1 pnpm --filter yudao-system-cli test",
-    "lint": "pnpm -r lint"
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.9.0",
+    "prettier": "^3.9.6",
+    "typescript-eslint": "^8.67.0"
   }
 }

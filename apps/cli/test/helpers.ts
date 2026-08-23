@@ -47,7 +47,7 @@ export function runCli(args: string[], opts: RunOptions = {}): Promise<CliResult
     })
     child.on('close', (code) => {
       clearTimeout(timer)
-      let json: any = null
+      let json: any
       try {
         json = JSON.parse(stdout)
       } catch {

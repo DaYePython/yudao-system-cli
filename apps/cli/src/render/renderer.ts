@@ -6,6 +6,8 @@ export interface RenderContext {
   meta: { version: string; profile: string; baseUrl?: string }
   jsonMode: boolean
   verbose: boolean
+  /** --quiet：stderr 仅输出错误（DESIGN.md §4.1） */
+  quiet?: boolean
   onWarning?: (w: Warning) => void
 }
 
@@ -18,11 +20,13 @@ export class Renderer {
   warn(code: string, message: string): void {
     const w = { code, message }
     this.warnings.push(w)
-    if (!this.ctx.jsonMode || this.ctx.verbose) process.stderr.write(`警告: ${message}\n`)
+    // envelope 的 warnings[] 始终完整；stderr 展示受 quiet/verbose 控制
+    if (!this.ctx.quiet && (!this.ctx.jsonMode || this.ctx.verbose)) process.stderr.write(`警告: ${message}\n`)
     this.ctx.onWarning?.(w)
   }
 
   log(message: string): void {
+    if (this.ctx.quiet) return
     // 人类模式进度走 stderr（DESIGN.md §5.1 通道纪律）；--json 模式仅 verbose 时输出
     if (!this.ctx.jsonMode || this.ctx.verbose) process.stderr.write(`${message}\n`)
   }
@@ -30,10 +34,15 @@ export class Renderer {
   /** 命令成功：渲染数据并返回退出码 0 */
   ok<T>(data: T, renderHuman?: (data: T) => string): number {
     if (this.ctx.jsonMode) {
-      const envelope: Envelope<T> = successEnvelope(this.ctx.command, data, {
-        ...this.ctx.meta,
-        elapsedMs: Date.now() - this.started
-      }, this.warnings)
+      const envelope: Envelope<T> = successEnvelope(
+        this.ctx.command,
+        data,
+        {
+          ...this.ctx.meta,
+          elapsedMs: Date.now() - this.started
+        },
+        this.warnings
+      )
       process.stdout.write(JSON.stringify(envelope, null, 2) + '\n')
     } else if (renderHuman) {
       process.stdout.write(renderHuman(data))
@@ -45,13 +54,18 @@ export class Renderer {
   fail(err: unknown): number {
     const cliErr = toCliError(err)
     if (this.ctx.jsonMode) {
-      const envelope = failureEnvelope(this.ctx.command, {
-        code: cliErr.code,
-        severity: cliErr.severity,
-        message: cliErr.message,
-        hint: cliErr.hint,
-        retryable: cliErr.retryable
-      }, { ...this.ctx.meta, elapsedMs: Date.now() - this.started }, this.warnings)
+      const envelope = failureEnvelope(
+        this.ctx.command,
+        {
+          code: cliErr.code,
+          severity: cliErr.severity,
+          message: cliErr.message,
+          hint: cliErr.hint,
+          retryable: cliErr.retryable
+        },
+        { ...this.ctx.meta, elapsedMs: Date.now() - this.started },
+        this.warnings
+      )
       process.stdout.write(JSON.stringify(envelope, null, 2) + '\n')
     }
     process.stderr.write(`错误[${cliErr.code}]: ${cliErr.message}\n提示: ${cliErr.hint}\n`)

@@ -712,7 +712,7 @@ flag（最高）
 | `YUDAO_USERNAME` / `YUDAO_PASSWORD` | 登录凭据（CI 用） | — |
 | `YUDAO_PROFILE` | 默认 profile | — |
 
-兼容规则：profile env 文件内 `VITE_BASE_URL` 会被读取并映射为 base-url（仅 env 文件层兼容；进程环境变量层只认 `YUDAO_*`，避免与前端构建工具冲突）。`--cwd` 类锚点 flag 本 CLI 不需要（无项目级写盘），`--profile` 在 env 文件加载之前生效（决定读哪个文件）。
+兼容规则：profile env 文件内 `VITE_BASE_URL` 会被读取并映射为 base-url（仅 env 文件层兼容；进程环境变量层只认 `YUDAO_*`，避免与前端构建工具冲突）。`--cwd` 类锚点 flag 本 CLI 不需要（无项目级写盘），`--profile` 在 env 文件加载之前生效（决定读哪个文件）。env 文件查找自 cwd 向上逐级（同 git 查找 `.git`，命中最近一个），全局安装的 bin 在仓库任意子目录运行均可命中根级 `.env.local`。
 
 ### 7.3 多 profile
 

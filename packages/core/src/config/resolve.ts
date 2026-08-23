@@ -1,5 +1,5 @@
 import { readFileSync, existsSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { resolve, join, dirname } from 'node:path'
 import { CliError } from '../errors.js'
 
 export interface ResolvedConfig {
@@ -27,6 +27,22 @@ export interface ConfigInputs {
 const DEFAULT_TIMEOUT_MS = 15000
 
 /**
+ * 从 cwd 向上逐级查找 `.env.<profile>`（同 git 查找 .git 的行为）；
+ * 找不到返回 null。全局安装的 bin 在任意子目录运行都能命中仓库根的 env 文件。
+ */
+export function findEnvFile(profile: string, cwd: string = process.cwd()): string | null {
+  const name = `.env.${profile}`
+  let dir = resolve(cwd)
+  for (;;) {
+    const candidate = join(dir, name)
+    if (existsSync(candidate)) return candidate
+    const parent = dirname(dir)
+    if (parent === dir) return null
+    dir = parent
+  }
+}
+
+/**
  * 配置优先级链（DESIGN.md §7.1）：
  * flag > 进程环境变量(YUDAO_*) > profile env 文件(.env.<profile>，兼容 VITE_*) > 默认值
  */
@@ -35,7 +51,7 @@ export function resolveConfig(inputs: ConfigInputs = {}): ResolvedConfig {
   const cwd = inputs.cwd ?? process.cwd()
   const env: Record<string, string | undefined> = inputs.env ?? process.env
 
-  const fileVars = readEnvFile(resolve(cwd, `.env.${profile}`))
+  const fileVars = readEnvFile(findEnvFile(profile, cwd) ?? resolve(cwd, `.env.${profile}`))
   const sources: ResolvedConfig['sources'] = {}
 
   const pick = (key: string, opts: { flag?: string; envName: string; fileNames: string[]; fallback?: string }): string | undefined => {
@@ -58,15 +74,33 @@ export function resolveConfig(inputs: ConfigInputs = {}): ResolvedConfig {
   }
 
   const baseUrlRaw = pick('baseUrl', { flag: inputs.baseUrl, envName: 'YUDAO_BASE_URL', fileNames: ['VITE_BASE_URL', 'YUDAO_BASE_URL'] })
-  const apiUrlRaw = pick('apiUrl', { flag: inputs.apiUrl, envName: 'YUDAO_API_URL', fileNames: ['VITE_API_URL', 'YUDAO_API_URL'], fallback: '/admin-api' })
-  const tenantRaw = pick('tenantId', { flag: inputs.tenantId !== undefined ? String(inputs.tenantId) : undefined, envName: 'YUDAO_TENANT_ID', fileNames: ['VITE_TENANT_ID', 'YUDAO_TENANT_ID'] })
-  const timeoutRaw = pick('timeoutMs', { flag: inputs.timeoutMs !== undefined ? String(inputs.timeoutMs) : undefined, envName: 'YUDAO_TIMEOUT', fileNames: ['YUDAO_TIMEOUT'], fallback: String(DEFAULT_TIMEOUT_MS) })
+  const apiUrlRaw = pick('apiUrl', {
+    flag: inputs.apiUrl,
+    envName: 'YUDAO_API_URL',
+    fileNames: ['VITE_API_URL', 'YUDAO_API_URL'],
+    fallback: '/admin-api'
+  })
+  const tenantRaw = pick('tenantId', {
+    flag: inputs.tenantId !== undefined ? String(inputs.tenantId) : undefined,
+    envName: 'YUDAO_TENANT_ID',
+    fileNames: ['VITE_TENANT_ID', 'YUDAO_TENANT_ID']
+  })
+  const timeoutRaw = pick('timeoutMs', {
+    flag: inputs.timeoutMs !== undefined ? String(inputs.timeoutMs) : undefined,
+    envName: 'YUDAO_TIMEOUT',
+    fileNames: ['YUDAO_TIMEOUT'],
+    fallback: String(DEFAULT_TIMEOUT_MS)
+  })
 
   if (!baseUrlRaw) {
     throw new CliError('CONFIG_MISSING', `缺少 baseUrl 配置（profile=${profile}）`, { field: 'BASE_URL', profile, flag: 'base-url' })
   }
   if (!tenantRaw || Number.isNaN(Number(tenantRaw))) {
-    throw new CliError('CONFIG_MISSING', `缺少或非法的 tenantId 配置（profile=${profile}）`, { field: 'TENANT_ID', profile, flag: 'tenant-id' })
+    throw new CliError('CONFIG_MISSING', `缺少或非法的 tenantId 配置（profile=${profile}）`, {
+      field: 'TENANT_ID',
+      profile,
+      flag: 'tenant-id'
+    })
   }
 
   const baseUrl = baseUrlRaw.replace(/\/+$/, '')

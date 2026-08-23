@@ -89,4 +89,35 @@ describe('e2e smoke（无后端依赖）', () => {
     expect(r.stderr).toContain('AUTH_NO_CREDENTIAL')
     expect(r.stderr).toContain('提示')
   })
+
+  it('--quiet：stderr 仅输出错误（进度噪音静默，错误仍保留）', async () => {
+    const env = home.env()
+    // --verbose 时 buildApiClient 的 profile 日志会出现在 stderr；--quiet 应压掉它但保留错误
+    const noisy = await runCli(['menu', 'list', '--verbose', ...ISOLATED, '--json'], { env })
+    expect(noisy.stderr).toContain('profile=')
+    const quiet = await runCli(['menu', 'list', '--verbose', '--quiet', ...ISOLATED, '--json'], { env })
+    expect(quiet.code).toBe(4)
+    expect(quiet.json?.error?.code).toBe('AUTH_NO_CREDENTIAL')
+    expect(quiet.stderr).not.toContain('profile=')
+    expect(quiet.stderr).toContain('错误[AUTH_NO_CREDENTIAL]')
+  })
+
+  it('--help 关键 flags 与 cli-reference.md 对齐', async () => {
+    const menuCreate = await runCli(['menu', 'create', '--help'])
+    for (const flag of ['--type', '--parent', '--path', '--component', '--component-name', '--permission', '--from-file', '--dry-run']) {
+      expect(menuCreate.stdout).toContain(flag)
+    }
+    const login = await runCli(['auth', 'login', '--help'])
+    for (const flag of ['--username', '--password-stdin', '--tenant', '--show-token']) {
+      expect(login.stdout).toContain(flag)
+    }
+    const cfgSet = await runCli(['config', 'set', '--help'])
+    for (const flag of ['--name', '--category', '--visible', '--remark']) {
+      expect(cfgSet.stdout).toContain(flag)
+    }
+    const dictData = await runCli(['dict', 'data', 'create', '--help'])
+    for (const flag of ['--type', '--label', '--value', '--color']) {
+      expect(dictData.stdout).toContain(flag)
+    }
+  })
 })

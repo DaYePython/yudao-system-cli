@@ -54,9 +54,7 @@ d('契约测试：真实 bin × 真实后端', () => {
       // 重新登录保证清理凭据可用（logout 测试可能已注销）
       await runCli(['auth', 'login', '-u', USERNAME, '-p', PASSWORD, '--json'], { env: home.env() })
       const list = await runCli(['menu', 'list', '--json'], { env: home.env() })
-      const ids = ((list.json?.data ?? []) as { id: number; name: string }[])
-        .filter((m) => m.name.startsWith(PREFIX))
-        .map((m) => m.id)
+      const ids = ((list.json?.data ?? []) as { id: number; name: string }[]).filter((m) => m.name.startsWith(PREFIX)).map((m) => m.id)
       for (const id of ids) {
         await runCli(['menu', 'delete', String(id), '--force', '--yes', '--json'], { env: home.env() })
       }
@@ -99,9 +97,23 @@ d('契约测试：真实 bin × 真实后端', () => {
   it('menu create 菜单（--parent 按 name 解析到目录）', async () => {
     const r = await runCli(
       [
-        'menu', 'create', '--type', 'menu', '--name', `${PREFIX}-报表`, '--parent', `${PREFIX}-目录`,
-        '--path', 'sales', '--component', 'report/sales/index', '--component-name', 'ReportSales',
-        '--permission', 'report:sales:list', '--json'
+        'menu',
+        'create',
+        '--type',
+        'menu',
+        '--name',
+        `${PREFIX}-报表`,
+        '--parent',
+        `${PREFIX}-目录`,
+        '--path',
+        'sales',
+        '--component',
+        'report/sales/index',
+        '--component-name',
+        'ReportSales',
+        '--permission',
+        'report:sales:list',
+        '--json'
       ],
       { env: home.env() }
     )
@@ -112,7 +124,19 @@ d('契约测试：真实 bin × 真实后端', () => {
 
   it('menu create 按钮（--parent 按 id 解析到菜单）', async () => {
     const r = await runCli(
-      ['menu', 'create', '--type', 'button', '--name', `${PREFIX}-导出`, '--parent', String(subMenuId), '--permission', 'report:sales:export', '--json'],
+      [
+        'menu',
+        'create',
+        '--type',
+        'button',
+        '--name',
+        `${PREFIX}-导出`,
+        '--parent',
+        String(subMenuId),
+        '--permission',
+        'report:sales:export',
+        '--json'
+      ],
       { env: home.env() }
     )
     expect(r.json?.ok).toBe(true)
@@ -147,14 +171,19 @@ d('契约测试：真实 bin × 真实后端', () => {
     const counts = new Map<string, number>()
     for (const m of list.json.data as { name: string }[]) counts.set(m.name, (counts.get(m.name) ?? 0) + 1)
     const dupName = [...counts.entries()].find(([, c]) => c >= 2)?.[0] ?? '工具管理'
-    const r = await runCli(['menu', 'create', '--type', 'dir', '--name', `${PREFIX}-x`, '--parent', dupName, '--path', `/x-${Date.now()}`, '--json'], { env: home.env() })
+    const r = await runCli(
+      ['menu', 'create', '--type', 'dir', '--name', `${PREFIX}-x`, '--parent', dupName, '--path', `/x-${Date.now()}`, '--json'],
+      { env: home.env() }
+    )
     expect(r.code).toBe(2)
     expect(r.json?.error?.code).toBe('MENU_PARENT_AMBIGUOUS')
     expect(r.json.error.message).toContain(dupName)
   })
 
   it('menu create 父级不存在 → exit 2 MENU_PARENT_NOT_FOUND', async () => {
-    const r = await runCli(['menu', 'create', '--type', 'dir', '--name', 'x', '--parent', '绝对不存在的菜单名', '--path', '/x', '--json'], { env: home.env() })
+    const r = await runCli(['menu', 'create', '--type', 'dir', '--name', 'x', '--parent', '绝对不存在的菜单名', '--path', '/x', '--json'], {
+      env: home.env()
+    })
     expect(r.code).toBe(2)
     expect(r.json?.error?.code).toBe('MENU_PARENT_NOT_FOUND')
   })
@@ -190,7 +219,9 @@ d('契约测试：真实 bin × 真实后端', () => {
 
   // ---------- dict ----------
   it('dict type create → get by 字符串标识', async () => {
-    const c = await runCli(['dict', 'type', 'create', '--name', `${PREFIX}性别`, '--type', DICT_TYPE, '--remark', 'e2e', '--json'], { env: home.env() })
+    const c = await runCli(['dict', 'type', 'create', '--name', `${PREFIX}性别`, '--type', DICT_TYPE, '--remark', 'e2e', '--json'], {
+      env: home.env()
+    })
     expect(c.json?.ok).toBe(true)
     dictTypeId = c.json.data.id
     const g = await runCli(['dict', 'type', 'get', DICT_TYPE, '--json'], { env: home.env() })
@@ -199,8 +230,14 @@ d('契约测试：真实 bin × 真实后端', () => {
   })
 
   it('dict data create ×2 → list --type 过滤', async () => {
-    for (const [label, value, color] of [['男', '1', 'primary'], ['女', '2', 'danger']] as const) {
-      const c = await runCli(['dict', 'data', 'create', '--type', DICT_TYPE, '--label', label, '--value', value, '--color', color, '--json'], { env: home.env() })
+    for (const [label, value, color] of [
+      ['男', '1', 'primary'],
+      ['女', '2', 'danger']
+    ] as const) {
+      const c = await runCli(
+        ['dict', 'data', 'create', '--type', DICT_TYPE, '--label', label, '--value', value, '--color', color, '--json'],
+        { env: home.env() }
+      )
       expect(c.json?.ok).toBe(true)
     }
     const l = await runCli(['dict', 'data', 'list', '--type', DICT_TYPE, '--json'], { env: home.env() })
@@ -249,11 +286,23 @@ d('契约测试：真实 bin × 真实后端', () => {
     const bad = JSON.stringify({ name: `${PREFIX}-bad`, type: 2, path: 'x', component: 'a/b', parentId: 99999999 })
     const r = await runCli(['menu', 'create', '--from-file', '-', '--json'], { env: home.env(), stdin: `${ok}\n${bad}\n` })
     expect(r.code).toBe(7)
-    const lines = r.stdout.trim().split('\n').map((l) => JSON.parse(l))
+    const lines = r.stdout
+      .trim()
+      .split('\n')
+      .map((l) => JSON.parse(l))
     expect(lines).toHaveLength(2)
     expect(lines[0].ok).toBe(true)
     expect(lines[1].ok).toBe(false)
     expect(lines[1].error.code).toBe('MENU_PARENT_NOT_FOUND')
+  })
+
+  it('auth login 无任何 flag：凭据回退到 .env.local 的 VITE_APP_DEFAULT_LOGIN_*', async ({ skip }) => {
+    // 显式传了 YUDAO_TEST_USERNAME 时该回退路径不适用
+    if (process.env.YUDAO_TEST_USERNAME) return skip()
+    const r = await runCli(['auth', 'login', '--json'], { env: home.env() })
+    expect(r.code, r.stderr).toBe(0)
+    expect(r.json?.ok).toBe(true)
+    expect(r.json.data.username).toBe(envVars.VITE_APP_DEFAULT_LOGIN_USERNAME ?? 'admin')
   })
 
   // ---------- logout ----------

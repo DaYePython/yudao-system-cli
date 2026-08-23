@@ -15,7 +15,13 @@ function getGlobalOpts(cmd: { parent?: unknown }): GlobalOpts {
 
 function rendererFor(cmd: { parent?: unknown }, command: string, version: string): Renderer {
   const g = getGlobalOpts(cmd)
-  return new Renderer({ command, meta: { version, profile: g.profile ?? 'local' }, jsonMode: shouldJson(g), verbose: !!g.verbose })
+  return new Renderer({
+    command,
+    meta: { version, profile: g.profile ?? 'local' },
+    jsonMode: shouldJson(g),
+    verbose: !!g.verbose,
+    quiet: !!g.quiet
+  })
 }
 
 /** dict type 位置参数：数字 → id；字符串 → type 标识（先查 simple-list 定位） */
@@ -24,7 +30,8 @@ async function resolveDictTypeId(api: ReturnType<typeof createDictApi>, ref: str
   const all = await api.typeSimpleList()
   const hit = all.filter((t) => t.type === ref)
   if (hit.length === 0) throw new CliError('DICT_TYPE_NOT_FOUND', `字典类型不存在: ${ref}`, { ref })
-  if (hit.length > 1) throw new CliError('UPSTREAM_BUSINESS', `字典类型标识重复: ${ref}（${hit.length} 条）`, { code: 'duplicate', msg: ref })
+  if (hit.length > 1)
+    throw new CliError('UPSTREAM_BUSINESS', `字典类型标识重复: ${ref}（${hit.length} 条）`, { code: 'duplicate', msg: ref })
   return hit[0].id!
 }
 
@@ -50,7 +57,9 @@ export function registerDictCommand(program: Command, version: string): void {
         if (opts.all) data = await api.typeSimpleList()
         else data = await api.typePage({ pageNo: Number(opts.pageNo), pageSize: Number(opts.pageSize), name: opts.name, status })
         process.exitCode = renderer.ok(data, (d) => {
-          const rows = (Array.isArray(d) ? d : d.list).map((t) => `${t.id}\t${t.type}\t${t.name}\t${t.status === 0 ? '启用' : '禁用'}\t${t.remark ?? ''}`)
+          const rows = (Array.isArray(d) ? d : d.list).map(
+            (t) => `${t.id}\t${t.type}\t${t.name}\t${t.status === 0 ? '启用' : '禁用'}\t${t.remark ?? ''}`
+          )
           return [`ID\tTYPE\tNAME\tSTATUS\tREMARK`, ...rows].join('\n') + '\n'
         })
       } catch (err) {
@@ -141,7 +150,10 @@ export function registerDictCommand(program: Command, version: string): void {
           for (const d of data) await api.dataRemove(d.id!)
         }
         await api.typeRemove(id)
-        process.exitCode = renderer.ok({ id, type: typeRef, deletedData: data.length }, (d) => `已删除字典类型 ${d.type}（连带数据 ${d.deletedData} 条）\n`)
+        process.exitCode = renderer.ok(
+          { id, type: typeRef, deletedData: data.length },
+          (d) => `已删除字典类型 ${d.type}（连带数据 ${d.deletedData} 条）\n`
+        )
       } catch (err) {
         process.exitCode = renderer.fail(err)
       }
@@ -211,9 +223,14 @@ export function registerDictCommand(program: Command, version: string): void {
       const renderer = rendererFor(cmd, 'dict data create', version)
       try {
         const vo: DictDataVO = {
-          dictType: opts.type, label: opts.label, value: String(opts.value),
-          sort: Number(opts.sort), colorType: opts.color ?? 'default', cssClass: opts.cssClass ?? '',
-          status: opts.status === 'disable' ? 1 : 0, remark: opts.remark ?? ''
+          dictType: opts.type,
+          label: opts.label,
+          value: String(opts.value),
+          sort: Number(opts.sort),
+          colorType: opts.color ?? 'default',
+          cssClass: opts.cssClass ?? '',
+          status: opts.status === 'disable' ? 1 : 0,
+          remark: opts.remark ?? ''
         }
         if (opts.dryRun) {
           process.exitCode = renderer.ok({ dryRun: true, body: vo }, (d) => `(dry-run) 将提交: ${JSON.stringify(d.body)}\n`)
@@ -274,7 +291,9 @@ export function registerDictCommand(program: Command, version: string): void {
 }
 
 export function fieldTable(record: Record<string, unknown>): string {
-  return Object.entries(record)
-    .map(([k, v]) => `${k.padEnd(15)}${v === null || v === undefined ? '' : String(v)}`)
-    .join('\n') + '\n'
+  return (
+    Object.entries(record)
+      .map(([k, v]) => `${k.padEnd(15)}${v === null || v === undefined ? '' : String(v)}`)
+      .join('\n') + '\n'
+  )
 }

@@ -16,11 +16,20 @@ function getGlobalOpts(cmd: { parent?: unknown }): GlobalOpts {
 
 function rendererFor(cmd: { parent?: unknown }, command: string, version: string): Renderer {
   const g = getGlobalOpts(cmd)
-  return new Renderer({ command, meta: { version, profile: g.profile ?? 'local' }, jsonMode: shouldJson(g), verbose: !!g.verbose })
+  return new Renderer({
+    command,
+    meta: { version, profile: g.profile ?? 'local' },
+    jsonMode: shouldJson(g),
+    verbose: !!g.verbose,
+    quiet: !!g.quiet
+  })
 }
 
 /** config 位置参数：数字 → id；否则视为 key */
-async function resolveConfigRef(api: ReturnType<typeof createConfigApi>, ref: string): Promise<{ by: 'id' | 'key'; id?: number; key?: string }> {
+async function resolveConfigRef(
+  api: ReturnType<typeof createConfigApi>,
+  ref: string
+): Promise<{ by: 'id' | 'key'; id?: number; key?: string }> {
   if (/^\d+$/.test(ref)) return { by: 'id', id: Number(ref) }
   return { by: 'key', key: ref }
 }
@@ -41,12 +50,16 @@ export function registerConfigCommand(program: Command, version: string): void {
       try {
         const api = createConfigApi(buildApiClient(getGlobalOpts(cmd), renderer))
         const data = await api.page({
-          pageNo: Number(opts.pageNo), pageSize: Number(opts.pageSize),
-          name: opts.name, key: opts.key,
+          pageNo: Number(opts.pageNo),
+          pageSize: Number(opts.pageSize),
+          name: opts.name,
+          key: opts.key,
           type: opts.type !== undefined ? (opts.type === 'builtin' ? 1 : 2) : undefined
         })
         process.exitCode = renderer.ok(data, (d) => {
-          const rows = d.list.map((c) => `${c.id}\t${c.key}\t${String(c.value).slice(0, 40)}\t${c.type === 1 ? '内置' : '自定义'}\t${c.name ?? ''}`)
+          const rows = d.list.map(
+            (c) => `${c.id}\t${c.key}\t${String(c.value).slice(0, 40)}\t${c.type === 1 ? '内置' : '自定义'}\t${c.name ?? ''}`
+          )
           return [`ID\tKEY\tVALUE\tTYPE\tNAME（共 ${d.total} 条）`, ...rows].join('\n') + '\n'
         })
       } catch (err) {
@@ -96,12 +109,18 @@ export function registerConfigCommand(program: Command, version: string): void {
           existing = undefined
         }
         if (existing?.id !== undefined) {
-          const merged: ConfigVO = { ...existing, value, ...(opts.remark !== undefined ? { remark: opts.remark } : {}), ...(opts.visible === false ? { visible: false } : {}) }
+          const merged: ConfigVO = {
+            ...existing,
+            value,
+            ...(opts.remark !== undefined ? { remark: opts.remark } : {}),
+            ...(opts.visible === false ? { visible: false } : {})
+          }
           await api.update(merged)
           process.exitCode = renderer.ok({ action: 'updated', ...merged }, (d) => `已更新参数 ${d.key} = ${d.value}\n`)
         } else {
           const vo: ConfigVO = {
-            key, value,
+            key,
+            value,
             name: opts.name ?? key,
             category: opts.category ?? '业务',
             visible: opts.visible !== false,

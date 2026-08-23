@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { maskToken, saveCredentials, loadCredentials, clearCredentials, credentialsPath, credentialsPermissionsTooWide, Credentials } from '../src/session/credentials.js'
+import {
+  maskToken,
+  saveCredentials,
+  loadCredentials,
+  clearCredentials,
+  credentialsPath,
+  credentialsPermissionsTooWide,
+  Credentials
+} from '../src/session/credentials.js'
 import { mkdtempSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

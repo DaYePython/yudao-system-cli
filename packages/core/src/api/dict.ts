@@ -34,7 +34,13 @@ export interface DictApi {
   typeCreate(data: DictTypeVO): Promise<number>
   typeUpdate(data: DictTypeVO): Promise<void>
   typeRemove(id: number): Promise<void>
-  dataPage(params: { pageNo?: number; pageSize?: number; label?: string; dictType?: string; status?: number }): Promise<PageResult<DictDataVO>>
+  dataPage(params: {
+    pageNo?: number
+    pageSize?: number
+    label?: string
+    dictType?: string
+    status?: number
+  }): Promise<PageResult<DictDataVO>>
   dataSimpleList(): Promise<DictDataVO[]>
   dataGet(id: number): Promise<DictDataVO>
   dataListByType(dictType: string): Promise<DictDataVO[]>

@@ -1,0 +1,7 @@
+node_modules
+dist
+origin
+coverage
+pnpm-lock.yaml
+**/*.md
+.env.*

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { Command, InvalidArgumentError } from 'commander'
+import { Command } from 'commander'
 import { registerAuthCommand, GlobalOpts } from './commands/auth.js'
 import { registerMenuCommand } from './commands/menu.js'
 import { registerDictCommand } from './commands/dict.js'
@@ -26,7 +26,12 @@ program
   .exitOverride((err) => {
     // commander 用法错误统一映射 exit 2（DESIGN.md §6.3）
     if (err.code === 'commander.version' || err.code === 'commander.help' || err.code === 'commander.helpDisplayed') process.exit(0)
-    if (err.code === 'commander.invalidArgument' || err.code === 'commander.missingArgument' || err.code === 'commander.unknownCommand' || err.code === 'commander.unknownOption') {
+    if (
+      err.code === 'commander.invalidArgument' ||
+      err.code === 'commander.missingArgument' ||
+      err.code === 'commander.unknownCommand' ||
+      err.code === 'commander.unknownOption'
+    ) {
       process.stderr.write(`${err.message}\n运行 yudao --help 查看用法\n`)
       process.exit(2)
     }

@@ -57,9 +57,7 @@ export function createAuthApi(client: ApiClient): AuthApi {
         roles: { code?: string; id?: number }[] | string[]
         permissions: string[]
       }>('/system/auth/get-permission-info')
-      const roles = Array.isArray(res.roles)
-        ? res.roles.map((r) => (typeof r === 'string' ? r : (r.code ?? String(r.id ?? ''))))
-        : []
+      const roles = Array.isArray(res.roles) ? res.roles.map((r) => (typeof r === 'string' ? r : (r.code ?? String(r.id ?? '')))) : []
       return { user: res.user, roles, permissions: res.permissions ?? [] }
     },
 
