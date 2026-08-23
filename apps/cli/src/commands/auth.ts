@@ -138,35 +138,39 @@ export function registerAuthCommand(program: Command, version: string): void {
       try {
         const config = resolveConfig({ profile: globalOpts.profile, baseUrl: globalOpts.baseUrl, apiUrl: globalOpts.apiUrl, tenantId: globalOpts.tenantId !== undefined ? Number(globalOpts.tenantId) : undefined })
         const creds = loadCredentials(profile)
+        // DESIGN.md M1 DoD：无凭据 → exit 4 + hint（envelope 含引导重登信息）
+        if (!creds) {
+          throw new CliError('AUTH_NO_CREDENTIAL', `profile=${profile} 未登录（凭据文件不存在: ${credentialsPath(profile)}）`)
+        }
         const path = credentialsPath(profile)
-        const expired = creds ? creds.expiresTime <= Date.now() : null
+        const expired = creds.expiresTime <= Date.now()
         const data = {
           profile,
           baseUrl: config.baseUrl,
           apiUrl: config.apiUrl,
           tenantId: config.tenantId,
-          tokenSource: creds ? path : null,
-          loggedIn: !!creds,
-          username: creds?.username ?? null,
-          accessTokenMasked: creds ? maskToken(creds.accessToken) : null,
-          refreshTokenMasked: creds ? maskToken(creds.refreshToken) : null,
-          expiresTime: creds?.expiresTime ?? null,
-          expiresAt: creds ? new Date(creds.expiresTime).toISOString() : null,
+          tokenSource: path,
+          loggedIn: true,
+          username: creds.username,
+          accessTokenMasked: maskToken(creds.accessToken),
+          refreshTokenMasked: maskToken(creds.refreshToken),
+          expiresTime: creds.expiresTime,
+          expiresAt: new Date(creds.expiresTime).toISOString(),
           expired,
-          refreshable: !!creds?.refreshToken
+          refreshable: !!creds.refreshToken
         }
         process.exitCode = renderer.ok(data, (d) => {
           const lines = [
             `profile:    ${d.profile}`,
             `base-url:   ${d.baseUrl}${d.apiUrl}`,
             `tenant-id:  ${d.tenantId}`,
-            `状态:       ${d.loggedIn ? (d.expired ? 'token 已过期（下次请求将自动刷新）' : '已登录') : '未登录'}`
+            `状态:       ${d.expired ? 'token 已过期（下次请求将自动刷新）' : '已登录'}`,
+            `用户:       ${d.username}`,
+            `access:     ${d.accessTokenMasked}`,
+            `refresh:    ${d.refreshTokenMasked}`,
+            `过期时间:   ${d.expiresAt}`,
+            `凭据文件:   ${d.tokenSource}`
           ]
-          if (d.loggedIn) {
-            lines.push(`用户:       ${d.username}`, `access:     ${d.accessTokenMasked}`, `refresh:    ${d.refreshTokenMasked}`, `过期时间:   ${d.expiresAt}`, `凭据文件:   ${d.tokenSource}`)
-          } else {
-            lines.push(`提示:       运行 yudao auth login -u <用户名> 登录`)
-          }
           return lines.join('\n') + '\n'
         })
       } catch (err) {

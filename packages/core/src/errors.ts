@@ -45,6 +45,7 @@ export const ERROR_REGISTRY: Record<string, ErrorCodeSpec> = {
   MENU_PARENT_IS_BUTTON: { code: 'MENU_PARENT_IS_BUTTON', exit: 'USAGE', severity: 'fatal', retryable: false, hintTemplate: '按钮不能作为父级。用 yudao menu tree 确认父级是目录或菜单' },
   MENU_FIELD_REQUIRED: { code: 'MENU_FIELD_REQUIRED', exit: 'USAGE', severity: 'fatal', retryable: false, hintTemplate: 'type={type} 需要 {field}。示例: yudao menu create --type menu --component system/user/index ...' },
   MENU_NOT_FOUND: { code: 'MENU_NOT_FOUND', exit: 'UPSTREAM', severity: 'fatal', retryable: false, hintTemplate: '菜单不存在: {id}。用 yudao menu list 确认 id' },
+  DICT_TYPE_NOT_FOUND: { code: 'DICT_TYPE_NOT_FOUND', exit: 'UPSTREAM', severity: 'fatal', retryable: false, hintTemplate: '字典类型不存在: {ref}。用 yudao dict type list 确认' },
   MENU_HAS_CHILDREN: { code: 'MENU_HAS_CHILDREN', exit: 'UPSTREAM', severity: 'fatal', retryable: false, hintTemplate: '菜单 {id} 下有 {n} 个子菜单: {ids}。先删子级，或用 --force --yes 递归删除' },
   DICT_TYPE_HAS_DATA: { code: 'DICT_TYPE_HAS_DATA', exit: 'UPSTREAM', severity: 'fatal', retryable: false, hintTemplate: '字典类型 {type} 下仍有 {n} 条数据。先删数据，或用 --force 连带删除' },
   CONFIG_NOT_FOUND: { code: 'CONFIG_NOT_FOUND', exit: 'UPSTREAM', severity: 'fatal', retryable: false, hintTemplate: '参数不存在: {key}。用 yudao config list 确认' }

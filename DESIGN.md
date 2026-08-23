@@ -138,6 +138,8 @@ page 查询参数（前端实际使用）：`pageNo, pageSize, name, key, type, 
 | dict-data 专端点 | `list --type` 走 `/system/dict-data/type` | 该端点在本后端 **404**；改走 page + dictType 过滤（pageSize≤200，自动翻页），core/api/dict.ts 有注释 |
 | menu create 必填 | MenuVO 字段可选 | 后端实际要求 `status` 等字段必填，空 body 会被拒（"状态不能为空"）；CLI 对 flags 与 NDJSON 输入统一补默认值 |
 | config upsert 探测 | page key 精确命中即 update | page 的 key 是模糊匹配；实现为"精确命中才 update，查不到走 create"，page 探测失败不报错 |
+| 菜单名唯一性 | 未约定 | 后端强制"已经存在该名字的菜单"（全库重名校验）；同名歧义只能来自种子数据（真库有 87 组重名），无法自建 |
+| menu get 不存在的 id | — | 后端返回 code=0 + data:null（不报错）；删除验证须用 menu list 而非 menu get |
 | 菜单同名 | — | 真库同名菜单常见（如多个"用户管理"），SKILL.md 明确"指定父级优先用 id" |
 | path 解析语义 | `--parent /path` 语义未写明 | path 匹配的是单个菜单自身的 path 字段值（如 `/system`、`user`），**不是全路径链**；`/system/user` 这类链式写法查不到，cli-reference.md 已标注 |
 

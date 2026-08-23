@@ -23,7 +23,7 @@ async function resolveDictTypeId(api: ReturnType<typeof createDictApi>, ref: str
   if (/^\d+$/.test(ref)) return Number(ref)
   const all = await api.typeSimpleList()
   const hit = all.filter((t) => t.type === ref)
-  if (hit.length === 0) throw new CliError('MENU_PARENT_NOT_FOUND', `字典类型不存在: ${ref}`, { parent: ref })
+  if (hit.length === 0) throw new CliError('DICT_TYPE_NOT_FOUND', `字典类型不存在: ${ref}`, { ref })
   if (hit.length > 1) throw new CliError('UPSTREAM_BUSINESS', `字典类型标识重复: ${ref}（${hit.length} 条）`, { code: 'duplicate', msg: ref })
   return hit[0].id!
 }
