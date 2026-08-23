@@ -77,7 +77,12 @@ export function registerAuthCommand(program: Command, version: string): void {
       })
       try {
         // 凭据收集：flag > env > .env 文件默认值 > TTY 交互；非 TTY 无来源 → exit 4
-        const config = resolveConfig({ profile: globalOpts.profile, baseUrl: globalOpts.baseUrl, apiUrl: globalOpts.apiUrl })
+        const config = resolveConfig({
+          profile: globalOpts.profile,
+          baseUrl: globalOpts.baseUrl,
+          apiUrl: globalOpts.apiUrl,
+          tenantId: globalOpts.tenantId !== undefined ? Number(globalOpts.tenantId) : undefined
+        })
         const fileVars = readEnvVarsFor(config.profile)
         const username = opts.username ?? process.env.YUDAO_USERNAME ?? fileVars.VITE_APP_DEFAULT_LOGIN_USERNAME
         let password = opts.password ?? process.env.YUDAO_PASSWORD ?? fileVars.VITE_APP_DEFAULT_LOGIN_PASSWORD
@@ -93,12 +98,16 @@ export function registerAuthCommand(program: Command, version: string): void {
           )
         }
 
-        // 租户解析：id 直接用；名字换 id
+        // 租户解析：--tenant 给数字 id 直接用；给名字先调 get-id-by-name 换 id
         let tenantId = config.tenantId
-        if (opts.tenant !== undefined && !/^\d+$/.test(String(opts.tenant))) {
-          const api = createAuthApi(buildApiClient({ ...globalOpts, tenantId: String(config.tenantId) }, renderer))
-          tenantId = await api.getTenantIdByName(String(opts.tenant))
-          renderer.log(`租户 "${opts.tenant}" → id=${tenantId}`)
+        if (opts.tenant !== undefined) {
+          if (/^\d+$/.test(String(opts.tenant))) {
+            tenantId = Number(opts.tenant)
+          } else {
+            const lookupApi = createAuthApi(buildApiClient({ ...globalOpts, tenantId: String(config.tenantId) }, renderer))
+            tenantId = await lookupApi.getTenantIdByName(String(opts.tenant))
+            renderer.log(`租户 "${opts.tenant}" → id=${tenantId}`)
+          }
         }
 
         const api = createAuthApi(buildApiClient({ ...globalOpts, tenantId: String(tenantId) }, renderer))
