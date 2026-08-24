@@ -5,6 +5,7 @@ import { registerMenuCommand } from './commands/menu.js'
 import { registerDictCommand } from './commands/dict.js'
 import { registerConfigCommand } from './commands/config.js'
 import { registerTenantCommand } from './commands/tenant.js'
+import { registerRoleUserPermissionCommands } from './commands/role-user.js'
 
 const version = '1.2.0'
 
@@ -45,6 +46,7 @@ registerMenuCommand(program, version)
 registerDictCommand(program, version)
 registerConfigCommand(program, version)
 registerTenantCommand(program, version)
+registerRoleUserPermissionCommands(program, version)
 
 program.parseAsync(process.argv).catch((err) => {
   process.stderr.write(`错误: ${(err as Error)?.message ?? String(err)}\n`)

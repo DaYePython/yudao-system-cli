@@ -238,6 +238,49 @@ export const ERROR_REGISTRY: Record<string, ErrorCodeSpec> = {
     severity: 'fatal',
     retryable: false,
     hintTemplate: 'visit-tenant-id 配置非法: {value}。须为数字租户 id（--visit-tenant-id / YUDAO_VISIT_TENANT_ID / .env 文件）'
+  },
+  // ---- v1.2 M6：role / user / permission / tenant（v1.2 设计稿 §6.2）----
+  ROLE_NOT_FOUND: {
+    code: 'ROLE_NOT_FOUND',
+    exit: 'UPSTREAM',
+    severity: 'fatal',
+    retryable: false,
+    hintTemplate: '角色不存在: {ref}。运行 yudao role list 确认'
+  },
+  ROLE_NAME_AMBIGUOUS: {
+    code: 'ROLE_NAME_AMBIGUOUS',
+    exit: 'USAGE',
+    severity: 'fatal',
+    retryable: false,
+    hintTemplate: '"{ref}" 匹配到 {n} 个角色。改用角色 id'
+  },
+  USER_NOT_FOUND: {
+    code: 'USER_NOT_FOUND',
+    exit: 'UPSTREAM',
+    severity: 'fatal',
+    retryable: false,
+    hintTemplate: '用户不存在: {ref}。运行 yudao user list（跨租户时加 --visit-tenant-id）确认'
+  },
+  USER_USERNAME_INVALID: {
+    code: 'USER_USERNAME_INVALID',
+    exit: 'USAGE',
+    severity: 'fatal',
+    retryable: false,
+    hintTemplate: '用户名须匹配 ^[a-zA-Z0-9]{4,30}$: {username}'
+  },
+  USER_PASSWORD_INVALID: {
+    code: 'USER_PASSWORD_INVALID',
+    exit: 'USAGE',
+    severity: 'fatal',
+    retryable: false,
+    hintTemplate: '密码长度须 4-16 位。推荐 echo "$PWD" | yudao user create ... --password-stdin'
+  },
+  TENANT_EXPIRE_TIME_INVALID: {
+    code: 'TENANT_EXPIRE_TIME_INVALID',
+    exit: 'USAGE',
+    severity: 'fatal',
+    retryable: false,
+    hintTemplate: '--expire-time 无法解析: {value}。支持 2027-12-31 / 2027-12-31T10:00:00 / +30d / 毫秒时间戳'
   }
 }
 

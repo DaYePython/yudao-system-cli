@@ -2,6 +2,7 @@ import type { Command } from 'commander'
 import { readFileSync } from 'node:fs'
 import { Renderer } from '../render/renderer.js'
 import { shouldJson, buildApiClient, GlobalOpts } from './auth.js'
+import { registerTenantCrudCommand } from './tenant-crud.js'
 import {
   createTenantPackageApi,
   createMenuApi,
@@ -96,7 +97,10 @@ function parseMenuIdsFlag(value: string | undefined): number[] | undefined {
 }
 
 export function registerTenantCommand(program: Command, version: string): void {
-  const tenant = program.command('tenant').description('租户体系：tenant package 套餐管理 / tenant 租户管理（M5：package 组；tenant 组 M6 交付）')
+  const tenant = program.command('tenant').description('租户体系：package 套餐管理（改 menuIds 级联所有绑定租户）/ 租户管理（create 级联建管理员）')
+
+  // 租户本体五命令（tenant-crud.ts）
+  registerTenantCrudCommand(tenant, version)
 
   // ==================== tenant package ====================
   const pkg = tenant.command('package').description('租户套餐管理（改 menuIds 会级联同步到所有绑定租户——先 --dry-run）')

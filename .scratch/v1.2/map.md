@@ -26,6 +26,7 @@ v1.2.0 合入 main：`tenant package` / `tenant` / `role` / `user` / `permission
 - [租户体系 API 契约全解](issues/01-r1-tenant-api-contract.md)：套餐/租户/角色/用户/permission 端点、级联语义、visit-tenant-id 机制、权限标识——v1.2 设计的全部上游事实输入。
 - [后端假设验证 A8/A13/A15/A17](issues/02-r2-backend-contract-verify.md)：A15/A17 符合假设；**A8/A13 被推翻**——page 也含 menuIds（list 可直接展示菜单数），后端接受空 menuIds（空套餐合法，空集拦截降级为产品决策，进 03 号票决策点 10）。
 - [v1.2 设计评审](issues/03-g1-design-review.md)：Q1-Q4 用户显式拍板（`tenant package` 分组 / update 只改元信息 / role create+user list 全链 / env 双读兼容），Q5+空集拦截+版本号按推荐锁定——设计稿开放问题清零，定稿。
+- [M5 实现：visit 基础设施 + tenant package 命令组](issues/04-t1-implement-m5.md)：http visit 三纪律、resolve 双读链、menu-set 集合运算、tenant package 五命令（dry-run diff+affectedTenants 同构/幂等跳过）；单测 66 + 契约 15 全绿；**实现期发现：后端 get 不存在套餐返回 code=0+data:null**（M6 tenant 解析沿用此空判）。
 - [v1.2 设计稿（cli-design-master 产出）](../../.scratch/v1.2-design-draft.md)：命令树/envelope diff 契约/错误码 16 条/visit 三纪律/里程碑 M5-M7——已评审定稿，实现完成后并入 DESIGN.md。（资产票。）
 
 ## Not yet specified
