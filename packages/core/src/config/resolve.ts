@@ -8,6 +8,8 @@ export interface ResolvedConfig {
   apiUrl: string
   tenantId: number
   timeoutMs: number
+  /** 跨租户访问头 visit-tenant-id（undefined = 不发送；v1.2 设计稿 §7.1） */
+  visitTenantId?: number
   /** 配置来源快照，auth status 展示用 */
   sources: Record<string, 'flag' | 'env' | 'file' | 'default'>
 }
@@ -18,6 +20,8 @@ export interface ConfigInputs {
   apiUrl?: string
   tenantId?: number
   timeoutMs?: number
+  /** visit-tenant-id 覆盖：数字值（0 = 显式不发送）；undefined = 走 env 链 */
+  visitTenantId?: number
   /** env 文件查找根目录（默认 cwd） */
   cwd?: string
   /** 进程环境变量（默认 process.env，测试可注入） */
@@ -92,6 +96,37 @@ export function resolveConfig(inputs: ConfigInputs = {}): ResolvedConfig {
     fallback: String(DEFAULT_TIMEOUT_MS)
   })
 
+  // visit-tenant-id 优先级链（v1.2 设计稿 §7.1）：flag（0=显式不发送）> YUDAO_VISIT_TENANT_ID
+  // > .env 文件（VITE_VISIT_TENANT_ID 规范拼写优先，VITE_VISTIT_TENANT_ID 既有拼写兼容）> 不发送。
+  // flag 显式传 0 时直接短路为"不发送"，sources 记 flag。
+  let visitTenantId: number | undefined
+  if (inputs.visitTenantId !== undefined) {
+    if (inputs.visitTenantId === 0) {
+      sources['visitTenantId'] = 'flag'
+    } else {
+      sources['visitTenantId'] = 'flag'
+      visitTenantId = inputs.visitTenantId
+    }
+  } else {
+    const visitRaw =
+      env['YUDAO_VISIT_TENANT_ID'] !== undefined && env['YUDAO_VISIT_TENANT_ID'] !== ''
+        ? env['YUDAO_VISIT_TENANT_ID']
+        : fileVars['VITE_VISIT_TENANT_ID'] !== undefined && fileVars['VITE_VISIT_TENANT_ID'] !== ''
+          ? fileVars['VITE_VISIT_TENANT_ID']
+          : fileVars['VITE_VISTIT_TENANT_ID']
+    if (visitRaw !== undefined && visitRaw !== '') {
+      if (!/^\d+$/.test(visitRaw)) {
+        throw new CliError('VISIT_TENANT_INVALID', `visit-tenant-id 配置不是合法数字: ${visitRaw}`, { value: visitRaw })
+      }
+      const n = Number(visitRaw)
+      if (n > 0) {
+        visitTenantId = n
+        sources['visitTenantId'] = env['YUDAO_VISIT_TENANT_ID'] === visitRaw ? 'env' : 'file'
+      }
+      // n === 0：env 层的 0 视为"不发送"（与 flag 0 同义），不报错
+    }
+  }
+
   if (!baseUrlRaw) {
     throw new CliError('CONFIG_MISSING', `缺少 baseUrl 配置（profile=${profile}）`, { field: 'BASE_URL', profile, flag: 'base-url' })
   }
@@ -107,7 +142,7 @@ export function resolveConfig(inputs: ConfigInputs = {}): ResolvedConfig {
   const apiUrl = (apiUrlRaw ?? '/admin-api').startsWith('/') ? (apiUrlRaw ?? '/admin-api') : `/${apiUrlRaw ?? '/admin-api'}`
   const timeoutMs = Number(timeoutRaw)
 
-  return { profile, baseUrl, apiUrl, tenantId: Number(tenantRaw), timeoutMs, sources }
+  return { profile, baseUrl, apiUrl, tenantId: Number(tenantRaw), timeoutMs, visitTenantId, sources }
 }
 
 /** 解析 .env 文件（支持带单引号/双引号值与 # 注释行）；文件不存在返回空对象 */

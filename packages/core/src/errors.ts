@@ -174,6 +174,70 @@ export const ERROR_REGISTRY: Record<string, ErrorCodeSpec> = {
     severity: 'fatal',
     retryable: false,
     hintTemplate: '参数不存在: {key}。用 yudao config list 确认'
+  },
+  // ---- v1.2 租户体系（v1.2 设计稿 §6.2；M6 的 role/user/permission 码随 M6 注册）----
+  TENANT_PACKAGE_NOT_FOUND: {
+    code: 'TENANT_PACKAGE_NOT_FOUND',
+    exit: 'UPSTREAM',
+    severity: 'fatal',
+    retryable: false,
+    hintTemplate: '套餐不存在: {ref}。运行 yudao tenant package list 确认 id/name'
+  },
+  TENANT_PACKAGE_AMBIGUOUS: {
+    code: 'TENANT_PACKAGE_AMBIGUOUS',
+    exit: 'USAGE',
+    severity: 'fatal',
+    retryable: false,
+    hintTemplate: '"{ref}" 匹配到 {n} 个套餐。改用数字 id 重试'
+  },
+  TENANT_PACKAGE_USED: {
+    code: 'TENANT_PACKAGE_USED',
+    exit: 'UPSTREAM',
+    severity: 'fatal',
+    retryable: false,
+    hintTemplate: '套餐 {name} 仍被 {n} 个租户绑定: {tenants}。先 yudao tenant update <租户> --package <其他套餐> 迁移或删除这些租户'
+  },
+  TENANT_PACKAGE_MENUS_EMPTY: {
+    code: 'TENANT_PACKAGE_MENUS_EMPTY',
+    exit: 'USAGE',
+    severity: 'fatal',
+    retryable: false,
+    hintTemplate: '套餐的菜单集合不能为空（清空套餐菜单几乎必然是误操作）。确要空套餐请用 --from-file 提交空 menuIds 数组'
+  },
+  TENANT_NOT_FOUND: {
+    code: 'TENANT_NOT_FOUND',
+    exit: 'UPSTREAM',
+    severity: 'fatal',
+    retryable: false,
+    hintTemplate: '租户不存在: {ref}。运行 yudao tenant list 确认'
+  },
+  TENANT_IS_SYSTEM: {
+    code: 'TENANT_IS_SYSTEM',
+    exit: 'UPSTREAM',
+    severity: 'fatal',
+    retryable: false,
+    hintTemplate: '租户 {id} 是系统租户（packageId=0），后端禁止修改/删除。系统租户的变更请在系统租户身份下直接操作对应数据'
+  },
+  MENU_REF_NOT_FOUND: {
+    code: 'MENU_REF_NOT_FOUND',
+    exit: 'USAGE',
+    severity: 'fatal',
+    retryable: false,
+    hintTemplate: '菜单引用不存在: {ref}。先运行 yudao menu tree 确认（path 是单个菜单自身的 path 值，非全路径链）'
+  },
+  MENU_REF_AMBIGUOUS: {
+    code: 'MENU_REF_AMBIGUOUS',
+    exit: 'USAGE',
+    severity: 'fatal',
+    retryable: false,
+    hintTemplate: '"{ref}" 匹配到 {n} 个菜单: {candidates}。改用菜单 id 引用'
+  },
+  VISIT_TENANT_INVALID: {
+    code: 'VISIT_TENANT_INVALID',
+    exit: 'CONFIG',
+    severity: 'fatal',
+    retryable: false,
+    hintTemplate: 'visit-tenant-id 配置非法: {value}。须为数字租户 id（--visit-tenant-id / YUDAO_VISIT_TENANT_ID / .env 文件）'
   }
 }
 

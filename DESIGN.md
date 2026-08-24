@@ -115,7 +115,7 @@ page 查询参数（前端实际使用）：`pageNo, pageSize, name, key, type, 
 
 - 忽略 API 加密（X-Api-Encrypt AES）：按后端关闭设计；
 - 忽略登录验证码（captcha）：按后端关闭设计；
-- 架构预留两者扩展点（见 §11 迭代规划 v1.1）。
+- 两者**永久不开发**（原 v1.1 扩展点规划已于 2026-08-24 废除，见 §11）；使用前提为后端保持两项关闭。
 
 ## 1.5 假设清单
 
@@ -163,7 +163,7 @@ page 查询参数（前端实际使用）：`pageNo, pageSize, name, key, type, 
 
 ### 2.3 非目标（v1 明确不做）
 
-- 不做 API 加密与验证码适配（v1.1 扩展点预留）；
+- 不做 API 加密与验证码适配（原 v1.1 规划已废除，要求后端不开启这两项，见 §1.4 与 §11）；
 - 不做用户/角色/部门等其余 system 模块（v2 展望）；
 - 不做数据导出 Excel（`export-excel` 端点 v1 不接）；
 - 不修改 `origin/` 下任何文件；
@@ -301,6 +301,7 @@ Options:
   -p, --password <pwd>      密码（注意: 会进入 shell 历史，推荐用 stdin 方式）
   --password-stdin          从 stdin 读密码（echo $PWD | yudao auth login -u admin --password-stdin）
   --tenant <name|id>        租户名或 id；给名字时先调 get-id-by-name 换 id
+  --token <accessToken>     直接注入 accessToken 建立会话（跳过用户名密码；无自动刷新，失效后重新注入或密码登录）
   --show-token              登录成功后打印 accessToken（仅调试用；会暴露凭据，脚本勿用）
 ```
 
@@ -308,6 +309,7 @@ Options:
 1. 凭据收集优先级：flag > env（`YUDAO_USERNAME`/`YUDAO_PASSWORD`）> 交互式提示（仅 TTY；非 TTY 且无来源 → exit 4 + hint）。
 2. 登录成功 → 写凭据文件（0600），stdout 输出用户与 token 掩码指纹。
 3. 登录失败（业务码非 0）→ exit 4，error.code = `AUTH_LOGIN_FAILED`。
+4. `--token` 注入模式优先于用户名/密码：先落盘占位凭据，再调 `get-permission-info` 验证并补全 userId/username，失败则清除凭据报错。凭据标记 `tokenOnly=true`：无 refreshToken，`expiresTime` 为远期占位（禁用过期预判刷新），token 失效由 401 兜底清除；`auth status` 相应显示"未知（--token 注入不携带过期信息）"。
 
 示例：
 
@@ -320,6 +322,9 @@ echo "$YUDAO_PASSWORD" | yudao auth login -u admin --password-stdin --json
 
 # 指定租户名
 yudao auth login -u admin --tenant 芋道源码
+
+# 注入现成 accessToken（如从 CI 环境变量获得）
+yudao auth login --token "$YUDAO_ACCESS_TOKEN" --json
 ```
 
 #### `yudao auth logout`
@@ -757,10 +762,9 @@ CLI 是单请求串行模型，不需要前端的并发请求队列。流程：
 
 刷新接口自身返回 401（refreshToken 也过期，对应前端"刷新令牌已过期"忽略列表场景）→ 同 5 处理。
 
-### 8.4 v1.1 扩展点（加密/验证码）
+### 8.4 加密/验证码扩展点（已废除，不开发）
 
-- **加密**：`core/api/http.ts` 预留 `RequestInterceptor` 链位，v1.1 插入 X-Api-Encrypt AES 拦截器（登录开关探测：后端 `get-key` 探测或配置项 `YUDAO_ENCRYPT=auto|on|off`，默认 auto）；
-- **验证码**：`auth login` 预留 `captchaProvider` 接口，v1.1 实现"获取滑块 → TTY 下打开浏览器/打印链接人工完成 → 非 TTY 下提示到 Web 完成后带 `--captcha-token` 重试"的两段式方案。
+**2026-08-24 用户决策：废除原 v1.1 规划，永久不开发** API 加密与登录验证码适配。原设计的 `RequestInterceptor` 链位与 `captchaProvider` 接口**实际从未落地**（代码中不存在，v1.0 的 `http.ts` 无拦截器链）。使用本工具的前提：后端不开启 X-Api-Encrypt 加密与登录验证码（默认即关闭）。前端参考实现的契约研究归档于 `.scratch/v1.1/issues/`（01/03 已解决，供未来万一重开时复用）。
 
 ---
 
@@ -906,11 +910,9 @@ description: >
 - `--help` 输出与 cli-reference.md 快照一致；
 - 本文档 §4/§5 示例全部标注"已实测回填"。
 
-### v1.1（扩展点适配，触发条件：后端开启加密或验证码）
+### v1.1（已废除，不开发）
 
-- X-Api-Encrypt AES 拦截器（RequestInterceptor 链位已预留）；
-- captcha 两段式登录（captchaProvider 接口已预留）；
-- 兼容探测：`YUDAO_ENCRYPT=auto` 自动识别后端开关。
+**2026-08-24 用户决策：废除**。不开发 X-Api-Encrypt 加密拦截器与 captcha 两段式登录（详见 §8.4）；本工具要求后端**不开启** API 加密与登录验证码（README 已标明使用前提）。
 
 ### v2 展望（不做承诺，仅方向）
 

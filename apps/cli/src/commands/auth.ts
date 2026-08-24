@@ -21,6 +21,7 @@ export interface GlobalOpts {
   apiUrl?: string
   tenantId?: string
   timeout?: string
+  visitTenantId?: string
   verbose?: boolean
   quiet?: boolean
   noColor?: boolean
@@ -28,20 +29,33 @@ export interface GlobalOpts {
 
 /** 装配一个绑定 profile 的 API 客户端（命令处理器共用） */
 export function buildApiClient(globalOpts: GlobalOpts, renderer: Renderer): ApiClient {
+  if (globalOpts.visitTenantId !== undefined && !/^\d+$/.test(globalOpts.visitTenantId)) {
+    throw new CliError('VISIT_TENANT_INVALID', `--visit-tenant-id 不是合法数字: ${globalOpts.visitTenantId}`, {
+      value: globalOpts.visitTenantId
+    })
+  }
   const config = resolveConfig({
     profile: globalOpts.profile,
     baseUrl: globalOpts.baseUrl,
     apiUrl: globalOpts.apiUrl,
     tenantId: globalOpts.tenantId !== undefined ? Number(globalOpts.tenantId) : undefined,
-    timeoutMs: globalOpts.timeout !== undefined ? Number(globalOpts.timeout) : undefined
+    timeoutMs: globalOpts.timeout !== undefined ? Number(globalOpts.timeout) : undefined,
+    visitTenantId: globalOpts.visitTenantId !== undefined ? Number(globalOpts.visitTenantId) : undefined
   })
-  renderer.log(`profile=${config.profile} → ${config.baseUrl}${config.apiUrl} tenant-id=${config.tenantId}`)
+  renderer.log(
+    `profile=${config.profile} → ${config.baseUrl}${config.apiUrl} tenant-id=${config.tenantId}` +
+      (config.visitTenantId !== undefined ? ` visit-tenant-id=${config.visitTenantId}` : '')
+  )
+  if (config.visitTenantId !== undefined && config.visitTenantId === config.tenantId) {
+    renderer.log('visit-tenant-id 与 tenant-id 相同，等价于本租户操作')
+  }
   return new ApiClient({
     baseUrl: config.baseUrl,
     apiUrl: config.apiUrl,
     tenantId: config.tenantId,
     profile: config.profile,
     timeoutMs: config.timeoutMs,
+    visitTenantId: config.visitTenantId,
     hooks: { onRefreshed: (msg) => renderer.log(msg) },
     log: (msg) => renderer.log(msg)
   })
@@ -64,6 +78,7 @@ export function registerAuthCommand(program: Command, version: string): void {
     .option('-p, --password <pwd>', '密码（会进 shell 历史，推荐 --password-stdin）')
     .option('--password-stdin', '从 stdin 读密码（echo "$PWD" | yudao auth login -u admin --password-stdin）')
     .option('--tenant <name|id>', '租户名或 id；给名字时先调 get-id-by-name 换 id')
+    .option('--token <accessToken>', '直接注入 accessToken 建立会话（跳过用户名密码；无自动刷新，失效后重新注入或密码登录）')
     .option('--show-token', '登录成功后打印 accessToken（仅调试用；会暴露凭据，脚本勿用）')
     .action(async (opts, cmd) => {
       const globalOpts = (cmd.parent?.parent?.opts() ?? {}) as GlobalOpts
@@ -76,13 +91,54 @@ export function registerAuthCommand(program: Command, version: string): void {
         quiet: !!globalOpts.quiet
       })
       try {
-        // 凭据收集：flag > env > .env 文件默认值 > TTY 交互；非 TTY 无来源 → exit 4
         const config = resolveConfig({
           profile: globalOpts.profile,
           baseUrl: globalOpts.baseUrl,
           apiUrl: globalOpts.apiUrl,
           tenantId: globalOpts.tenantId !== undefined ? Number(globalOpts.tenantId) : undefined
         })
+
+        // 租户解析：--tenant 给数字 id 直接用；给名字先调 get-id-by-name 换 id
+        let tenantId = config.tenantId
+        if (opts.tenant !== undefined) {
+          if (/^\d+$/.test(String(opts.tenant))) {
+            tenantId = Number(opts.tenant)
+          } else {
+            const lookupApi = createAuthApi(buildApiClient({ ...globalOpts, tenantId: String(config.tenantId) }, renderer))
+            tenantId = await lookupApi.getTenantIdByName(String(opts.tenant))
+            renderer.log(`租户 "${opts.tenant}" → id=${tenantId}`)
+          }
+        }
+        const api = createAuthApi(buildApiClient({ ...globalOpts, tenantId: String(tenantId) }, renderer))
+
+        // --token 注入模式：跳过用户名密码，token 验证后落盘（优先于 -u/-p）
+        if (opts.token !== undefined) {
+          if (opts.username !== undefined || opts.password !== undefined || opts.passwordStdin) {
+            renderer.log('已提供 --token，忽略用户名/密码登录')
+          }
+          const result = await api.loginWithToken(opts.token)
+          if (credentialsPermissionsTooWide(result.credentialsPath)) {
+            renderer.warn('CREDENTIALS_PERMS', `凭据文件权限过宽: ${result.credentialsPath}，建议 chmod 600`)
+          }
+          const data = {
+            mode: 'token-inject' as const,
+            username: result.credentials.username,
+            userId: result.credentials.userId,
+            expiresTime: null,
+            accessTokenMasked: maskToken(result.credentials.accessToken),
+            refreshTokenMasked: '',
+            credentialsPath: result.credentialsPath,
+            ...(opts.showToken ? { accessToken: result.credentials.accessToken } : {})
+          }
+          process.exitCode = renderer.ok(
+            data,
+            (d) =>
+              `登录成功（--token 注入）: ${d.username} (userId=${d.userId})\ntoken: ${d.accessTokenMasked} / refresh: (无，过期需重新注入)\n凭据: ${d.credentialsPath}\n过期: 未知（注入 token 不携带过期信息）\n`
+          )
+          return
+        }
+
+        // 凭据收集：flag > env > .env 文件默认值 > TTY 交互；非 TTY 无来源 → exit 4
         const fileVars = readEnvVarsFor(config.profile)
         const username = opts.username ?? process.env.YUDAO_USERNAME ?? fileVars.VITE_APP_DEFAULT_LOGIN_USERNAME
         let password = opts.password ?? process.env.YUDAO_PASSWORD ?? fileVars.VITE_APP_DEFAULT_LOGIN_PASSWORD
@@ -98,19 +154,6 @@ export function registerAuthCommand(program: Command, version: string): void {
           )
         }
 
-        // 租户解析：--tenant 给数字 id 直接用；给名字先调 get-id-by-name 换 id
-        let tenantId = config.tenantId
-        if (opts.tenant !== undefined) {
-          if (/^\d+$/.test(String(opts.tenant))) {
-            tenantId = Number(opts.tenant)
-          } else {
-            const lookupApi = createAuthApi(buildApiClient({ ...globalOpts, tenantId: String(config.tenantId) }, renderer))
-            tenantId = await lookupApi.getTenantIdByName(String(opts.tenant))
-            renderer.log(`租户 "${opts.tenant}" → id=${tenantId}`)
-          }
-        }
-
-        const api = createAuthApi(buildApiClient({ ...globalOpts, tenantId: String(tenantId) }, renderer))
         const result = await api.login(username, password)
         if (credentialsPermissionsTooWide(result.credentialsPath)) {
           renderer.warn('CREDENTIALS_PERMS', `凭据文件权限过宽: ${result.credentialsPath}，建议 chmod 600`)
@@ -183,7 +226,11 @@ export function registerAuthCommand(program: Command, version: string): void {
           profile: globalOpts.profile,
           baseUrl: globalOpts.baseUrl,
           apiUrl: globalOpts.apiUrl,
-          tenantId: globalOpts.tenantId !== undefined ? Number(globalOpts.tenantId) : undefined
+          tenantId: globalOpts.tenantId !== undefined ? Number(globalOpts.tenantId) : undefined,
+          visitTenantId:
+            globalOpts.visitTenantId !== undefined && /^\d+$/.test(globalOpts.visitTenantId)
+              ? Number(globalOpts.visitTenantId)
+              : undefined
         })
         const creds = loadCredentials(profile)
         // DESIGN.md M1 DoD：无凭据 → exit 4 + hint（envelope 含引导重登信息）
@@ -197,26 +244,30 @@ export function registerAuthCommand(program: Command, version: string): void {
           baseUrl: config.baseUrl,
           apiUrl: config.apiUrl,
           tenantId: config.tenantId,
+          visitTenantId: config.visitTenantId ?? null,
+          visitTenantSource: (config.sources['visitTenantId'] as string | undefined) ?? null,
           tokenSource: path,
           loggedIn: true,
           username: creds.username,
           accessTokenMasked: maskToken(creds.accessToken),
           refreshTokenMasked: maskToken(creds.refreshToken),
           expiresTime: creds.expiresTime,
-          expiresAt: new Date(creds.expiresTime).toISOString(),
+          expiresAt: creds.tokenOnly ? null : new Date(creds.expiresTime).toISOString(),
           expired,
-          refreshable: !!creds.refreshToken
+          refreshable: !!creds.refreshToken,
+          tokenOnly: !!creds.tokenOnly
         }
         process.exitCode = renderer.ok(data, (d) => {
           const lines = [
             `profile:    ${d.profile}`,
             `base-url:   ${d.baseUrl}${d.apiUrl}`,
             `tenant-id:  ${d.tenantId}`,
-            `状态:       ${d.expired ? 'token 已过期（下次请求将自动刷新）' : '已登录'}`,
+            `visit:      ${d.visitTenantId !== null ? `${d.visitTenantId}（来源: ${d.visitTenantSource}；跨租户操作将落到该租户）` : '（未配置，全部请求按登录租户）'}`,
+            `状态:       ${d.tokenOnly ? '已登录（--token 注入，无自动刷新）' : d.expired ? 'token 已过期（下次请求将自动刷新）' : '已登录'}`,
             `用户:       ${d.username}`,
             `access:     ${d.accessTokenMasked}`,
             `refresh:    ${d.refreshTokenMasked}`,
-            `过期时间:   ${d.expiresAt}`,
+            `过期时间:   ${d.tokenOnly ? '未知（--token 注入不携带过期信息）' : d.expiresAt}`,
             `凭据文件:   ${d.tokenSource}`
           ]
           return lines.join('\n') + '\n'

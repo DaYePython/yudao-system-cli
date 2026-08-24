@@ -1,5 +1,5 @@
 import { ApiClient } from './http.js'
-import { saveCredentials, Credentials, credentialsPath } from '../session/credentials.js'
+import { saveCredentials, clearCredentials, Credentials, credentialsPath } from '../session/credentials.js'
 
 export interface LoginResult {
   credentials: Credentials
@@ -8,6 +8,8 @@ export interface LoginResult {
 
 export interface AuthApi {
   login(username: string, password: string): Promise<LoginResult>
+  /** 用现成 accessToken 建立会话（无 refreshToken；过期后需重新注入或密码登录） */
+  loginWithToken(accessToken: string): Promise<LoginResult>
   logout(): Promise<void>
   getPermissionInfo(): Promise<PermissionInfo>
   getTenantIdByName(name: string): Promise<number>
@@ -45,6 +47,34 @@ export function createAuthApi(client: ApiClient): AuthApi {
       }
       const path = saveCredentials(creds, client['credEnv'])
       return { credentials: creds, credentialsPath: path }
+    },
+
+    async loginWithToken(accessToken) {
+      // 先落盘占位凭据（ApiClient 会话从凭据文件读），再验证并补全用户信息；
+      // 验证失败则清掉，避免留下已知无效的凭据
+      const provisional: Credentials = {
+        profile: client['profile'],
+        baseUrl: client.baseUrl,
+        tenantId: client.tenantId,
+        accessToken,
+        refreshToken: '',
+        // 过期时间未知：存远期占位禁用过期预判刷新（无 refreshToken 可刷），失效由 401 兜底
+        expiresTime: Number.MAX_SAFE_INTEGER,
+        userId: 0,
+        username: '',
+        savedAt: Date.now(),
+        tokenOnly: true
+      }
+      saveCredentials(provisional, client['credEnv'])
+      try {
+        const info = await this.getPermissionInfo()
+        const creds: Credentials = { ...provisional, userId: info.user.id, username: info.user.username, savedAt: Date.now() }
+        const path = saveCredentials(creds, client['credEnv'])
+        return { credentials: creds, credentialsPath: path }
+      } catch (err) {
+        clearCredentials(client['profile'], client['credEnv'])
+        throw err
+      }
     },
 
     async logout() {

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { runCli, tempConfigHome, ROOT } from '../helpers.js'
-import { readEnvFile } from '@yudao-cli/core'
+import { readEnvFile, loadCredentials } from '@yudao-cli/core'
 
 /**
  * 契约测试（DESIGN.md §10.2 第二层）：真实 bin 进程 × 本地 48080 真后端全链路。
@@ -81,6 +81,23 @@ d('契约测试：真实 bin × 真实后端', () => {
     expect(r.json?.ok).toBe(true)
     expect(r.json.data.user.username).toBe(USERNAME)
     expect(Array.isArray(r.json.data.permissions)).toBe(true)
+  })
+
+  it('auth login --token：注入模式跳过密码，status 标记 tokenOnly', async () => {
+    const creds = loadCredentials('local', home.env())
+    expect(creds, '前置：beforeAll 登录应已写入凭据').not.toBeNull()
+    const r = await runCli(['auth', 'login', '--token', creds!.accessToken, '--json'], { env: home.env() })
+    expect(r.json?.ok).toBe(true)
+    expect(r.json.data.mode).toBe('token-inject')
+    expect(r.json.data.username).toBe(USERNAME)
+    expect(r.json.data.expiresTime).toBeNull()
+    const st = await runCli(['auth', 'status', '--json'], { env: home.env() })
+    expect(st.json?.data.tokenOnly).toBe(true)
+    expect(st.json?.data.loggedIn).toBe(true)
+    expect(st.json?.data.expiresAt).toBeNull()
+    // 还原密码登录凭据（补回 refreshToken，后续用例保持可自动刷新）
+    const re = await runCli(['auth', 'login', '-u', USERNAME, '-p', PASSWORD, '--json'], { env: home.env() })
+    expect(re.json?.ok).toBe(true)
   })
 
   // ---------- menu：三级一条龙 ----------

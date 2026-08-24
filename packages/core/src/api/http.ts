@@ -31,6 +31,8 @@ export class ApiClient {
   readonly apiUrl: string
   readonly tenantId: number
   readonly timeoutMs: number
+  /** 跨租户访问头 visit-tenant-id（undefined = 不发送；v1.2 设计稿 §8） */
+  readonly visitTenantId?: number
   private readonly profile: string
   private readonly credEnv: Parameters<typeof loadCredentials>[1]
   private readonly hooks: SessionHooks
@@ -42,6 +44,8 @@ export class ApiClient {
     tenantId: number
     profile: string
     timeoutMs?: number
+    /** 跨租户访问头：仅对带 Authorization 的请求注入（resolveConfig 已把 0 归一为 undefined） */
+    visitTenantId?: number
     /** 凭据目录环境（测试注入用） */
     credEnv?: Parameters<typeof loadCredentials>[1]
     hooks?: SessionHooks
@@ -51,6 +55,7 @@ export class ApiClient {
     this.apiUrl = opts.apiUrl
     this.tenantId = opts.tenantId
     this.timeoutMs = opts.timeoutMs ?? 15000
+    this.visitTenantId = opts.visitTenantId
     this.profile = opts.profile
     this.credEnv = opts.credEnv
     this.hooks = opts.hooks ?? {}
@@ -105,6 +110,8 @@ export class ApiClient {
     try {
       res = await fetch(url, {
         method: 'POST',
+        // 纪律：refresh 永不携带 visit-tenant-id（v1.2 设计稿 §3.2）——后端拦截器排除 /system/auth/**，
+        // refresh 始终按登录租户（tenant-id）执行；此处 headers 手工构造，勿在重构时并入 doRequest。
         headers: { 'tenant-id': String(this.tenantId) },
         signal: AbortSignal.timeout(15000)
       })
@@ -143,6 +150,11 @@ export class ApiClient {
       'Content-Type': 'application/json'
     }
     if (session.accessToken) headers['Authorization'] = `Bearer ${session.accessToken}`
+    // visit-tenant-id 三纪律（v1.2 设计稿 §3.2）：仅带 Authorization 的请求注入，
+    // 对齐前端"只有登录时才设置"的行为；skipAuth（login 等）自然不带 Authorization，不会命中。
+    if (session.accessToken && this.visitTenantId !== undefined) {
+      headers['visit-tenant-id'] = String(this.visitTenantId)
+    }
 
     let res: Response
     try {

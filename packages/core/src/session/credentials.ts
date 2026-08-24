@@ -14,6 +14,8 @@ export interface Credentials {
   userId: number
   username: string
   savedAt: number
+  /** --token 注入模式：无 refreshToken，expiresTime 为远期占位（禁用预判刷新，由 401 兜底） */
+  tokenOnly?: boolean
 }
 
 /** 凭据文件根目录（XDG 语义；测试可注入） */

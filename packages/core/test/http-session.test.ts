@@ -1,5 +1,5 @@
 import { it, expect, beforeAll, afterAll, afterEach } from 'vitest'
-import { ApiClient, saveCredentials, loadCredentials, clearCredentials, Credentials, CliError } from '../src/index.js'
+import { ApiClient, createAuthApi, saveCredentials, loadCredentials, clearCredentials, Credentials, CliError } from '../src/index.js'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -201,4 +201,36 @@ it('响应非 JSON → NETWORK_ERROR', async () => {
       }
     }) as unknown as Response) as typeof fetch
   await expect(makeClient().request('/t')).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+})
+
+// ---------- --token 注入登录（loginWithToken）----------
+
+it('loginWithToken：用注入 token 验证 get-permission-info 并补全用户信息，tokenOnly 凭据落盘', async () => {
+  clearCredentials('local', credEnv())
+  const calls = withFetch(() => ({
+    status: 200,
+    body: { code: 0, data: { user: { id: 1, username: 'admin', nickname: '芋道' }, roles: ['super_admin'], permissions: [] }, msg: '' }
+  }))
+  const result = await createAuthApi(makeClient()).loginWithToken('injected-token')
+  // 单次请求直达（远期 expiresTime 不触发预刷新），带注入 token 的 Bearer 头
+  expect(calls).toHaveLength(1)
+  expect(calls[0].url).toContain('/system/auth/get-permission-info')
+  expect(bearer(calls[0].init)).toBe('Bearer injected-token')
+  expect(result.credentials.userId).toBe(1)
+  expect(result.credentials.username).toBe('admin')
+  expect(result.credentials.tokenOnly).toBe(true)
+  expect(result.credentials.refreshToken).toBe('')
+  const saved = loadCredentials('local', credEnv())!
+  expect(saved.accessToken).toBe('injected-token')
+  expect(saved.tokenOnly).toBe(true)
+})
+
+it('loginWithToken 注入 token 无效（401 且无 refreshToken 可刷）→ 清凭据并 AUTH_SESSION_EXPIRED', async () => {
+  clearCredentials('local', credEnv())
+  withFetch((url) => {
+    if (url.includes('/system/auth/refresh-token')) return { status: 200, body: { code: 401, data: null, msg: '刷新令牌已过期' } }
+    return { status: 200, body: { code: 401, data: null, msg: '访问令牌无效' } }
+  })
+  await expect(createAuthApi(makeClient()).loginWithToken('bad-token')).rejects.toMatchObject({ code: 'AUTH_SESSION_EXPIRED' })
+  expect(loadCredentials('local', credEnv())).toBeNull()
 })
