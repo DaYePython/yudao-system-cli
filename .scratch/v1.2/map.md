@@ -1,10 +1,10 @@
 # Wayfinder map: yudao-system-cli v1.2（租户体系扩展）
 
-> 评审已定稿（2026-08-24，03 号票关闭）——frontier 只剩实现链 04 → 05 → 06，依次施工。
+> **Destination 达成（2026-08-24）**：v1.2.0 已发布（M5/M6/M7 三提交），全部工单关闭。本地图封存。
 
 ## Destination
 
-v1.2.0 合入 main：`tenant package` / `tenant` / `role` / `user` / `permission` 命令组 + `--visit-tenant-id` 跨租户通道 + SKILL/references/DESIGN.md 同步——使"为租户开通一批菜单（建菜单→并套餐→级联验证）"与"给租户分配角色/用户"成为 Agent 可一条龙执行的命令序列。
+v1.2.0 合入 main：`tenant package` / `tenant` / `role` / `user` / `permission` 命令组 + `--visit-tenant-id` 跨租户通道 + SKILL/references/DESIGN.md 同步——使"为租户开通一批菜单（建菜单→并套餐→级联验证）"与"给租户分配角色/用户"成为 Agent 可一条龙执行的命令序列。**✅ 已达成。**
 
 ## Notes
 
@@ -28,6 +28,7 @@ v1.2.0 合入 main：`tenant package` / `tenant` / `role` / `user` / `permission
 - [v1.2 设计评审](issues/03-g1-design-review.md)：Q1-Q4 用户显式拍板（`tenant package` 分组 / update 只改元信息 / role create+user list 全链 / env 双读兼容），Q5+空集拦截+版本号按推荐锁定——设计稿开放问题清零，定稿。
 - [M5 实现：visit 基础设施 + tenant package 命令组](issues/04-t1-implement-m5.md)：http visit 三纪律、resolve 双读链、menu-set 集合运算、tenant package 五命令（dry-run diff+affectedTenants 同构/幂等跳过）；单测 66 + 契约 15 全绿；**实现期发现：后端 get 不存在套餐返回 code=0+data:null**（M6 tenant 解析沿用此空判）。
 - [M6 实现：tenant + role/user/permission 最小集](issues/05-t2-implement-m6.md)：tenant 五命令（密码三形态/换套餐级联提示/系统租户拦截）、role/user/permission 命令（assign 复用 menu-set + submitted/effective 回读对比）；全套 142/142 绿。**关键实测：本地后端 visit 拦截器可用（跨租户建用户/分配角色全链通过）；visit 常驻 env 会让所有请求落到 visit 租户（simple-list 被套餐过滤 1458→257）**——`.env.local` 已注释该行，M7 的 SKILL 总则 7（写前报告实际作用租户）升级为必须。
+- [M7 实现：Skill 与文档 + 发布 v1.2.0](issues/06-t3-implement-m7.md)：SKILL.md（租户 SOP + 总则 3 条 + 场景 7 行）、references 四件套、.env.example 规范拼写、DESIGN.md v1.2 专章、CHANGELOG、README；142/142 + lint 通过；提交 `docs(v1.2-M7)`。唯一未执行项：SKILL 的人工 Agent 验收（建议在真实会话中做——那正是 skill 的使用场景）。
 - [v1.2 设计稿（cli-design-master 产出）](../../.scratch/v1.2-design-draft.md)：命令树/envelope diff 契约/错误码 16 条/visit 三纪律/里程碑 M5-M7——已评审定稿，实现完成后并入 DESIGN.md。（资产票。）
 
 ## Not yet specified
