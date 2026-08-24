@@ -48,3 +48,44 @@ MENU_ID=$(yudao menu create --type menu --name 销售报表 --parent "$DIR_ID" -
   --component report/sales/index --component-name ReportSales --permission report:sales:list --json | jq -r '.data.id')
 yudao menu create --type button --name 销售导出 --parent "$MENU_ID" --permission report:sales:export --json
 ```
+
+## 一条龙（v1.2）：新菜单发布到套餐 → 级联所有绑定租户
+```bash
+# 1. 建三级菜单（同上配方，拿 DIR_ID）
+
+# 2. 并入套餐前先预演：看清 diff 与会波及哪些租户
+yudao tenant package update 基础套餐 --add-menu "$DIR_ID" --dry-run --json | jq '.data | {diff, affectedTenants}'
+
+# 3. 确认无误后正式执行（后端自动同步到所有绑定租户）
+yudao tenant package update 基础套餐 --add-menu "$DIR_ID" --json | jq '.data | {diff, affectedTenants}'
+
+# 4. 验证：回读套餐菜单数
+yudao tenant package get 基础套餐 --json | jq '.data.menuIds | length'
+```
+
+## 租户环境一键拉起（CI/初始化）
+```bash
+# 套餐 upsert（按名查，无则建；menuIds 取菜单前几个真实 id）
+PKG_ID=$(yudao tenant package get e2e-套餐 --json 2>/dev/null | jq -r '.data.id // empty')
+[ -z "$PKG_ID" ] && PKG_ID=$(yudao tenant package create --name e2e-套餐 \
+  --menu-ids "$(yudao menu list --json | jq -r '[.data[:3][].id] | join(",")')" --json | jq -r '.data.id')
+
+# 租户（后端级联建管理员 + tenant_admin 角色）
+echo "$TENANT_ADMIN_PWD" | yudao tenant create --name e2e-租户 --package "$PKG_ID" \
+  --expire-time +1y --account-count 10 --username e2eadmin --password-stdin --json
+```
+
+## 给租户建用户并分配角色（跨租户 visit）
+```bash
+TID=2
+# 建用户（请求落到租户 2，登录会话不变）
+echo "$USER_PWD" | yudao user create --username tester1 --nickname 测试员 \
+  --password-stdin --visit-tenant-id "$TID" --json
+UID=$(yudao user get tester1 --visit-tenant-id "$TID" --json | jq -r '.data.id')
+# 分配角色（--roles 接受 id 或 name）
+yudao permission assign-user-role "$UID" --roles tenant_admin --visit-tenant-id "$TID" --json
+# 回读验证
+yudao permission list-user-roles "$UID" --visit-tenant-id "$TID" --json
+```
+
+注意：若 `.env` 文件里常驻了 `VITE_VISIT_TENANT_ID`，**所有**命令默认落到该租户视角（菜单列表也会被套餐过滤）——批量脚本里建议显式 `--visit-tenant-id <tid>` 或 `--visit-tenant-id 0` 声明意图；当前生效值用 `yudao auth status --json | jq '.data.visitTenantId'` 查看。

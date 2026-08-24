@@ -11,6 +11,7 @@
 | `--base-url <url>` | 覆盖后端地址（不含 /admin-api） | env 链 |
 | `--api-url <path>` | 覆盖 API 前缀 | `/admin-api` |
 | `--tenant-id <id>` | 覆盖租户 id | env 链 |
+| `--visit-tenant-id <id>` | 跨租户访问头：请求以"访问租户"身份落到目标租户（需 `system:tenant:visit` 权限）。**0 = 显式不发送（覆盖 env）** | env 链，未配置不发送 |
 | `--timeout <ms>` | HTTP 超时 | 15000 |
 | `--verbose` | stderr 详细日志 | off |
 | `--quiet` | stderr 仅错误 | off |
@@ -47,6 +48,59 @@ yudao menu delete <id> [--force] [--yes]
 - create 的 type 条件必填：dir→name+path；menu→name+path+component；button→name+permission。
 - `--from-file`：单 JSON 对象=单条；NDJSON=批量（每行 envelope，部分失败 exit 7）。**批量记录里的 `parentId` 只能引用创建前已存在的菜单**（id 数字或 name 字符串）。
 - delete 有子级→exit 5 `MENU_HAS_CHILDREN`；`--force --yes` 自底向上递归删。
+
+## tenant package（v1.2）
+
+```
+yudao tenant package list [--name <kw>] [--status <enable|disable>] [--all] [--page-no N] [--page-size N]
+yudao tenant package get <id|name>
+yudao tenant package create --name <n> (--add-menu <ref>... | --menu-ids <id,id> | --from-file <file>) [--status <s>] [--remark <r>] [--dry-run]
+yudao tenant package update <id|name> [--name] [--add-menu <ref>...] [--remove-menu <ref>...] [--menu-ids <ids>] [--status] [--remark] [--from-file <file>] [--dry-run]
+yudao tenant package delete <id|name>
+```
+
+- **menuIds 变化会级联同步到所有绑定租户**（后端行为）——update 必须先 `--dry-run` 看 `diff`（增删菜单名单）与 `affectedTenants`（受影响租户名单）。
+- `--add-menu <ref>`（可重复）树勾选语义：目录=展开整棵子树 + 补祖先链；`--remove-menu` 反向收缩（连带移除的祖先目录逐个 warning `MENU_ANCESTOR_PRUNED`）。ref 解析同 `--parent` 三规则（id|/path|name），但**按钮可命中**。
+- `--menu-ids` 原样集合专家模式，与 `--add/--remove` 互斥。
+- 增量结果为空 → exit 2 `TENANT_PACKAGE_MENUS_EMPTY`（防误操作；`--from-file` 提交空数组是显式意图，放行）。
+- update 幂等：diff 为空不发 PUT，warning `TENANT_PACKAGE_NO_CHANGE`。
+- delete 无 `--force`：被租户绑定是后端硬约束 → exit 5 `TENANT_PACKAGE_USED`（hint 列出租户名与迁移指引）。
+
+## tenant（v1.2）
+
+```
+yudao tenant list [--name <kw>] [--status <s>] [--all] [--page-no N] [--page-size N]
+yudao tenant get <id|name>
+yudao tenant create --name <n> --package <id|name> --expire-time <t> --account-count <n> --username <u> (-p <pwd>|--password-stdin) [--contact] [--mobile] [--websites <a,b>] [--status <s>] [--dry-run]
+yudao tenant update <id|name> [--name] [--package <id|name>] [--contact] [--mobile] [--expire-time <t>] [--account-count] [--websites] [--status] [--dry-run]
+yudao tenant delete <id|name>
+```
+
+- `tenant create` 后端级联：建 `tenant_admin` 角色（菜单=套餐）+ 管理员用户（`--username`/密码）并绑定。
+- `--expire-time` 三形态：`2027-12-31`（补当天尾）/ `2027-12-31T10:00:00` / `+30d` `+6m` `+1y`（相对偏移）/ 毫秒时间戳。
+- `--package` 变化即换套餐：后端重置 tenant_admin 角色菜单、普通角色取交集（warning `TENANT_PACKAGE_CHANGED`）；dry-run 同样展示级联提示。
+- 系统租户（packageId=0）update/delete → 前置拦截 exit 5 `TENANT_IS_SYSTEM`。
+- username 4-30 位字母数字、密码 4-16 位（CLI 预校验）；密码缺失非 TTY → exit 2（与 auth login 的 exit 4 区分）。
+
+## role / user / permission（v1.2 最小集）
+
+```
+yudao role list
+yudao role get <id|name>
+yudao role create --name <n> --code <c> [--sort N] [--status <s>] [--remark <r>] [--dry-run]
+yudao user list [--username <kw>] [--page-no N] [--page-size N]
+yudao user get <id|username>
+yudao user create --username <u> --nickname <n> (-p <pwd>|--password-stdin) [--mobile] [--email] [--sex <1|2>] [--dept <id>] [--posts <id,id>] [--dry-run]
+yudao permission list-role-menus <roleId>
+yudao permission assign-role-menu <roleId> (--add-menu <ref>... | --remove-menu <ref>... | --menu-ids <ids>) [--dry-run]
+yudao permission list-user-roles <userId>
+yudao permission assign-user-role <userId> --roles <id|name,...> [--dry-run]
+```
+
+- `user create` **不收 roleIds**（后端设计如此）——角色分配独立走 `permission assign-user-role`。
+- `assign-*` 全部全量替换语义（幂等）。`assign-role-menu` 与 tenant package update 共用 menu-set 集合运算；提交后回读输出 `submitted`/`effective` 并列——跨租户时超套餐菜单被后端剔除，warning `MENU_FILTERED_BY_PACKAGE`。
+- `--roles` 每项接受 `id|name`（name 经 role simple-list 解析，多命中 → exit 2 `ROLE_NAME_AMBIGUOUS`）。
+- 跨租户操作：所有命令加 `--visit-tenant-id <目标租户>`（数据落到目标租户，登录会话不变）。
 
 ## dict
 

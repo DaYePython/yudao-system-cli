@@ -27,13 +27,14 @@ v1.2.0 合入 main：`tenant package` / `tenant` / `role` / `user` / `permission
 - [后端假设验证 A8/A13/A15/A17](issues/02-r2-backend-contract-verify.md)：A15/A17 符合假设；**A8/A13 被推翻**——page 也含 menuIds（list 可直接展示菜单数），后端接受空 menuIds（空套餐合法，空集拦截降级为产品决策，进 03 号票决策点 10）。
 - [v1.2 设计评审](issues/03-g1-design-review.md)：Q1-Q4 用户显式拍板（`tenant package` 分组 / update 只改元信息 / role create+user list 全链 / env 双读兼容），Q5+空集拦截+版本号按推荐锁定——设计稿开放问题清零，定稿。
 - [M5 实现：visit 基础设施 + tenant package 命令组](issues/04-t1-implement-m5.md)：http visit 三纪律、resolve 双读链、menu-set 集合运算、tenant package 五命令（dry-run diff+affectedTenants 同构/幂等跳过）；单测 66 + 契约 15 全绿；**实现期发现：后端 get 不存在套餐返回 code=0+data:null**（M6 tenant 解析沿用此空判）。
+- [M6 实现：tenant + role/user/permission 最小集](issues/05-t2-implement-m6.md)：tenant 五命令（密码三形态/换套餐级联提示/系统租户拦截）、role/user/permission 命令（assign 复用 menu-set + submitted/effective 回读对比）；全套 142/142 绿。**关键实测：本地后端 visit 拦截器可用（跨租户建用户/分配角色全链通过）；visit 常驻 env 会让所有请求落到 visit 租户（simple-list 被套餐过滤 1458→257）**——`.env.local` 已注释该行，M7 的 SKILL 总则 7（写前报告实际作用租户）升级为必须。
 - [v1.2 设计稿（cli-design-master 产出）](../../.scratch/v1.2-design-draft.md)：命令树/envelope diff 契约/错误码 16 条/visit 三纪律/里程碑 M5-M7——已评审定稿，实现完成后并入 DESIGN.md。（资产票。）
 
 ## Not yet specified
 
-- **契约测试假设验证的固化**（A9-A12/A14/A16）：M6 契约测试中验证——验证结论回填设计稿后如何并入 DESIGN.md（等 M6 完成后再毕业；A8/A13/A15/A17 已由 02 号票验证完毕）。
-- **visit 机制向后兼容探测**：本地 48080 后端是否实际支持 visit-tenant-id（较新特性，旧版本无此拦截器）——M6 契约测试首次带 visit 头请求时自然揭晓（05 号票内置检查点）；若不支持需回地图定降级方案。
-- **发布节奏**：v1.2.0 之前是否插一个 v1.1.0 空版本号/直接跳 v1.2.0（v1.1 已废除，版本号语义待 M7 发布前定）。
+- **契约测试假设验证的固化**（A10/A14/A16）：A10 级联清理未显式断言、A16 套餐名唯一性未实测——均为文档措辞问题，M7 收尾时在设计稿 §1.4 标注实测状态即可（不再单独毕业工单）。
+- **visit 机制向后兼容**：~~本地后端是否支持 visit-tenant-id~~ **已实测支持**（M6 契约测试跨租户全链通过，见 05 号票归档）。
+- **发布节奏**：v1.2.0 直接发布（03 号票已锁定版本号，v1.1 跳号）——M7 执行。
 
 ## Out of scope
 

@@ -1,8 +1,8 @@
 # yudao-system-cli
 
-管理芋道(yudao)后台系统基础数据（菜单/字典/参数）的双受众命令行工具——人类在终端直接用，AI Agent 通过 [skills/yudao-admin/SKILL.md](skills/yudao-admin/SKILL.md) 调度用。
+管理芋道(yudao)后台系统基础数据（菜单/字典/参数/**租户体系**）的双受众命令行工具——人类在终端直接用，AI Agent 通过 [skills/yudao-admin/SKILL.md](skills/yudao-admin/SKILL.md) 调度用。
 
-架构设计见 [DESIGN.md](DESIGN.md)（唯一蓝本）。
+架构设计见 [DESIGN.md](DESIGN.md)（唯一蓝本）；v1.2 租户体系设计定稿见 `.scratch/v1.2-design-draft.md`。
 
 ## 使用前提：后端不开启加密与验证码
 
@@ -29,6 +29,7 @@ VITE_API_URL=/admin-api
 VITE_TENANT_ID=1
 VITE_APP_DEFAULT_LOGIN_USERNAME=admin
 VITE_APP_DEFAULT_LOGIN_PASSWORD=admin123
+# 可选（一般保持注释）：VITE_VISIT_TENANT_ID 会让所有请求默认落到该租户视角
 ```
 
 ## 常用命令
@@ -37,7 +38,7 @@ VITE_APP_DEFAULT_LOGIN_PASSWORD=admin123
 # 登录（token 存 ~/.config/yudao-cli/credentials-local.json，0600）
 echo 'admin123' | yudao auth login -u admin --password-stdin
 
-yudao auth status                 # 排障第一入口
+yudao auth status                 # 排障第一入口（含 visitTenantId 自检）
 yudao menu tree                   # 菜单树
 yudao menu create --type dir --name 报表中心 --path /report --icon ep:pie-chart
 yudao menu create --type menu --name 销售报表 --parent 报表中心 \
@@ -45,6 +46,14 @@ yudao menu create --type menu --name 销售报表 --parent 报表中心 \
 yudao dict type create --name 性别 --type my_sex
 yudao dict data create --type my_sex --label 男 --value 1 --color primary
 yudao config get some.key         # 输出裸值，可 $(...) 嵌套
+
+# v1.2 租户体系
+yudao tenant package update 基础套餐 --add-menu 报表中心 --dry-run   # 预演级联影响
+yudao tenant package update 基础套餐 --add-menu 报表中心             # 级联所有绑定租户
+yudao tenant create --name 新租户 --package 基础套餐 --expire-time +1y \
+  --account-count 10 --username tenant1 --password-stdin            # 级联建管理员
+yudao user create --username tester1 --nickname 测试员 --password-stdin --visit-tenant-id 2
+yudao permission assign-user-role <userId> --roles tenant_admin --visit-tenant-id 2
 ```
 
 所有命令支持 `--json`（统一 envelope `{ok, command, data, warnings, error, meta}`），非 TTY 自动开启。
@@ -52,8 +61,8 @@ yudao config get some.key         # 输出裸值，可 $(...) 嵌套
 ## 测试
 
 ```bash
-pnpm test            # packages/core 单测（28 用例）
-# 契约测试：CLI 对本地 48080 全链路实测（见 DESIGN.md §10.2）
+pnpm test            # 单测 + e2e smoke（无后端依赖）
+pnpm test:contract   # 契约测试：CLI 对本地 48080 全链路实测（YUDAO_CONTRACT_TEST=1，见 DESIGN.md §10.2）
 ```
 
 ## 结构

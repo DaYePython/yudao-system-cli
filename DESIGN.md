@@ -914,12 +914,22 @@ description: >
 
 **2026-08-24 用户决策：废除**。不开发 X-Api-Encrypt 加密拦截器与 captcha 两段式登录（详见 §8.4）；本工具要求后端**不开启** API 加密与登录验证码（README 已标明使用前提）。
 
+### v1.2：租户体系（已交付，2026-08-24）
+
+范围与行为以 `.scratch/v1.2-design-draft.md`（评审定稿）为准，本节记录里程碑与实测结论摘要：
+
+- **M5（visit 基础设施 + tenant package）**：ApiClient `visitTenantId` 三纪律（仅带 Authorization 注入 / refresh 永不注入 / flag 0 显式关闭）、resolveConfig 双读链（`VITE_VISIT_TENANT_ID` 规范优先 + `VITE_VISTIT_TENANT_ID` 兼容）、`core/tenant/menu-set.ts` 集合运算（add 子树展开+祖先链补全 / remove 收紧 / diff / ref 解析）、`tenant package` 五命令（update 的 dry-run 与正式执行同构输出 `{diff, affectedTenants}`，幂等跳过，空集防误拦截）。
+- **M6（tenant + role/user/permission 最小集）**：tenant 五命令（密码三形态、`--expire-time` 三形态、换套餐 `TENANT_PACKAGE_CHANGED` 级联提示、系统租户拦截、update 补丁=未传字段回填现值）；role list/get/create、user list/get/create、permission 四命令（assign-role-menu 复用 menu-set，submitted/effective 回读对比 + `MENU_FILTERED_BY_PACKAGE` 剔除显式化）。
+- **M7（Skill/文档/发布）**：SKILL.md 租户 SOP + 总则 3 条（跨租户自检/级联 dry-run/submitted-effective 对比）+ 场景 7 行；references 四件套；CHANGELOG；v1.2.0 发布。
+- **实测契约结论**（均已回填设计稿 §1.4 与 CHANGELOG）：套餐 page 含 menuIds；后端接受空 menuIds（空集拦截是产品决策）；租户 page 含 packageId；无乐观锁字段；get 不存在返回 code=0+data:null；租户 update 必填字段全量；**visit 拦截器本地可用**；**visit 常驻 env 会让所有请求落到 visit 租户视角**（simple-list 被套餐过滤 1458→257——SKILL 总则 7 的依据）。
+- **决策记录**（详 `.scratch/v1.2/issues/03-g1-design-review.md`）：命令分组 `tenant package`；update 不带 menu flags 只改元信息；role/user 最小集含 role create + user list；env 双读兼容；一条龙为管道配方非编排命令；空集拦截保留；版本号直接 v1.2.0（v1.1 跳号）。
+
 ### v2 展望（不做承诺，仅方向）
 
-- system 其余模块（user/role/dept/post）；
+- system 其余模块的**全量** CRUD（role/user 的 update/delete/update-password/update-status）、dept/post 模块、data-scope；
 - MCP 端（`apps/mcp`，core 原样复用）；
 - export-excel 导出与 `--output <file>` 二进制豁免规则；
-- 菜单/字典的声明式"期望状态同步"（desired-state sync：声明文件 → diff → apply）。
+- 菜单/字典/租户的声明式"期望状态同步"（desired-state sync：声明文件 → diff → apply）。
 
 ---
 
@@ -937,6 +947,12 @@ description: >
 | 父级智能解析 | `--parent` 接受 id/path/name/0 四种写法并按序判定的规则 |
 | upsert | `config set` 的语义：存在则更新，不存在则新建 |
 | 契约测试 | 直连本地 48080 真后端验证 API 行为的测试层 |
+| 套餐 | 租户套餐（tenant package）：一组菜单的集合，租户绑定后其可见菜单由套餐决定 |
+| 访问租户 | visit tenant：`--visit-tenant-id` 声明的目标租户；请求（含数据过滤）落到该租户，登录租户不变 |
+| 半选父节点 | 树勾选里子节点部分选中时父节点的中间态；其 id 属于后端 menuIds 存储集合 |
+| 祖先链补全/收紧 | add 菜单时自动补全祖先链（模拟半选随行）/ remove 子树后无剩余选中时祖先自动移除 |
+| diff / affectedTenants | tenant package update 的增删菜单集合 / 受级联影响的绑定租户列表（结构化影响报告） |
+| submitted / effective | permission assign 命令的"请求集合"与"实际生效集合"；差值=被套餐范围剔除的菜单 |
 
 ### 12.2 退出码速查
 
