@@ -2,7 +2,13 @@
 
 本项目的所有显著变更记录于此。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
-## [1.2.0] - 2026-08-24
+## [1.2.1] - 2026-09-01
+
+### Fixed
+
+- 统一 npm workspace 包版本，并启用 GitHub Actions tag 发布流程。
+- CLI 运行时版本从 package manifest 读取，确保 `--version` 与发布包版本一致。
+
 
 > v1.1（API 加密 + 验证码适配）已废除、未发布，版本号直接跳至 1.2.0。
 

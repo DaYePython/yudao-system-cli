@@ -1,6 +1,6 @@
 {
   "name": "yudao-system-cli",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "管理芋道(yudao)后台系统菜单/字典/参数的双受众命令行工具（人类终端 + AI Agent --json）",
   "type": "module",
   "files": [
