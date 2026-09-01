@@ -9,6 +9,13 @@ description: >
   用户密码重置（本 skill 不覆盖，直接说明不支持）。
 ---
 
+# 运行前提
+
+- 使用已发布 CLI 时，先确认 `yudao` 可执行：`yudao --version`。
+- 若命令不存在，安装 npm 包：`npm install --global @yudao-cli/cli`，然后再次运行 `yudao --version`。
+- 如果版本与任务要求不符，先更新到目标版本：`npm install --global @yudao-cli/cli@<version>`。
+- 源码仓库开发时也可使用 `node apps/cli/dist/main.js`；本文其余命令默认使用已安装的 `yudao` bin。
+
 # 操作总则（行为纪律）
 
 1. **一律加 `--json`**，解析 envelope（`.ok` / `.error.code` / `.data`），不抓自由文本。失败时 stdout 上有完整 envelope，stderr 只是人类摘要。

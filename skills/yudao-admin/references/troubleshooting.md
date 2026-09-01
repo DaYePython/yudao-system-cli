@@ -1,5 +1,10 @@
 # troubleshooting.md — 按退出码排查
 
+## 命令安装与版本
+
+- `yudao: command not found`：安装 npm 包 `npm install --global @yudao-cli/cli`，然后运行 `yudao --version`；若仍找不到命令，检查 npm global bin 是否在 `PATH` 中。
+- 版本不符合要求：运行 `npm install --global @yudao-cli/cli@<version>`，再用 `yudao --version` 验证。源码开发场景则先执行 `pnpm install && pnpm build`，使用 `node apps/cli/dist/main.js`。
+
 ## exit 0 但有 warnings（degraded）
 - `MENU_PATH_NORMALIZED`：path 已自动纠正（根级补 `/` 前缀 / 子级去掉 `/` 前缀）。确认纠正方向符合预期即可，无需重试。
 - `CREDENTIALS_PERMS`：凭据文件权限过宽，`chmod 600 <路径>`。

@@ -1,6 +1,8 @@
 # cli-reference.md — yudao-cli 全命令 flags 总表
 
-> 与 `yudao --help` / `yudao <cmd> --help` 实测输出同步。bin 入口：`node apps/cli/dist/main.js`（或 pnpm link 后直接 `yudao`）。
+> 与 `yudao --help` / `yudao <cmd> --help` 实测输出同步。npm 包名：`@yudao-cli/cli`，安装：`npm install --global @yudao-cli/cli`，安装后 bin 入口为 `yudao`。
+>
+> 源码开发时使用 `node apps/cli/dist/main.js`；先执行 `pnpm install && pnpm build`。
 
 ## 全局 flags（加在任何子命令前）
 

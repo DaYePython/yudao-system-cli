@@ -10,6 +10,18 @@
 
 ## 快速开始
 
+### npm 用户
+
+```bash
+npm install --global @yudao-cli/cli
+yudao --version
+yudao --help
+```
+
+安装后直接使用 `yudao` 命令。CLI 运行时依赖 `@yudao-cli/core` 和 `@yudao-cli/shared`，会随 npm 自动安装。
+
+### 源码开发
+
 ```bash
 pnpm install
 pnpm build          # 三个包：shared → core → apps/cli
@@ -17,8 +29,8 @@ pnpm build          # 三个包：shared → core → apps/cli
 # 直接跑
 node apps/cli/dist/main.js --help
 
-# 建议软链
-npm link            # 之后可直接 `yudao ...`
+# 本地开发软链
+pnpm --filter @yudao-cli/cli link --global
 ```
 
 环境配置来自项目根 `.env.local`（兼容 VITE_ 变量名）：
@@ -72,9 +84,9 @@ GitHub Actions 只会在推送匹配 `vX.Y.Z` 的 tag 时发布，不会因普�
 发布前将 `apps/cli`（包名 `@yudao-cli/cli`）、`packages/core`、`packages/shared` 的版本统一更新，并同步更新 `CHANGELOG.md`，然后推送对应 tag：
 
 ```bash
-# 例如三个 package.json 都更新为 1.2.0 后
-git tag v1.2.0
-git push origin v1.2.0
+# 例如三个 package.json 都更新为目标版本后
+git tag vX.Y.Z
+git push origin vX.Y.Z
 ```
 
 workflow 会依次发布 `@yudao-cli/shared`、`@yudao-cli/core` 和 `@yudao-cli/cli`，并在上传前执行构建、测试、bin smoke 和 npm tarball 内容校验。CLI 安装后可直接使用 `yudao` 命令。
