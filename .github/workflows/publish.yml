@@ -70,7 +70,7 @@ jobs:
         run: |
           PACK_DIR="$RUNNER_TEMP/yudao-cli-pack"
           mkdir -p "$PACK_DIR"
-          pnpm --filter yudao-system-cli pack --pack-destination "$PACK_DIR"
+          pnpm --filter @yudao-cli/cli pack --pack-destination "$PACK_DIR"
           TARBALL="$(find "$PACK_DIR" -maxdepth 1 -type f -name '*.tgz' -print -quit)"
           test -n "$TARBALL"
           tar -tzf "$TARBALL" | grep -Fx 'package/dist/main.js'
@@ -92,4 +92,4 @@ jobs:
       - name: Publish packages
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: pnpm -r --filter 'yudao-system-cli...' publish --no-git-checks --access public
+        run: pnpm -r --filter '@yudao-cli/cli...' publish --no-git-checks --access public

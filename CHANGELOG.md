@@ -2,7 +2,12 @@
 
 本项目的所有显著变更记录于此。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
-## [1.2.1] - 2026-09-01
+## [1.2.2] - 2026-09-01
+
+### Changed
+
+- npm CLI 包名改为 `@yudao-cli/cli`，继续提供 `yudao` bin；发布 workflow 与 workspace 过滤器同步更新。
+
 
 ### Fixed
 

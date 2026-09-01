@@ -866,8 +866,8 @@ npm 发布由 `.github/workflows/publish.yml` 执行，只有推送 `v<x.y.z>` t
 1. 将 `packages/shared`、`packages/core`、`apps/cli` 三个 manifest 的版本统一更新，并更新 CHANGELOG；
 2. 创建并推送匹配的 `v<x.y.z>` tag；workflow 严格校验 tag 与三个 package version 一致；
 3. workflow 执行 `pnpm build`、`pnpm test`、`node apps/cli/dist/main.js --version` / `--help` 以及 CLI tarball 内容检查；
-4. 使用 pnpm workspace 依赖图按 `@yudao-cli/shared` → `@yudao-cli/core` → `yudao-system-cli` 顺序发布，`workspace:*` 会在打包时改写为实际版本，三个包均只发布 `dist`；
-5. CLI 包名为 `yudao-system-cli`，安装后提供 `yudao` bin。发布失败时不会继续上传后续包；已存在的同名同版本由 pnpm 跳过。
+4. 使用 pnpm workspace 依赖图按 `@yudao-cli/shared` → `@yudao-cli/core` → `@yudao-cli/cli` 顺序发布，`workspace:*` 会在打包时改写为实际版本，三个包均只发布 `dist`；
+5. CLI 包名为 `@yudao-cli/cli`，安装后提供 `yudao` bin。发布失败时不会继续上传后续包；已存在的同名同版本由 pnpm 跳过。
 
 ### 10.5 目录内开发纪律
 
