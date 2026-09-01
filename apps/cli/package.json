@@ -1,8 +1,22 @@
 {
   "name": "yudao-system-cli",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "管理芋道(yudao)后台系统菜单/字典/参数的双受众命令行工具（人类终端 + AI Agent --json）",
   "type": "module",
+  "files": [
+    "dist"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DaYePython/yudao-system-cli.git"
+  },
+  "homepage": "https://github.com/DaYePython/yudao-system-cli#readme",
+  "bugs": {
+    "url": "https://github.com/DaYePython/yudao-system-cli/issues"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org"
+  },
   "bin": {
     "yudao": "dist/main.js"
   },

@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { createRequire } from 'node:module'
 import { runCli, tempConfigHome } from '../helpers.js'
+
+const packageJson = createRequire(import.meta.url)('../../package.json') as { version: string }
 
 /**
  * e2e smoke（DESIGN.md §10.2 第三层）：真实 bin 进程，无后端依赖。
@@ -16,7 +19,7 @@ describe('e2e smoke（无后端依赖）', () => {
   it('--version → exit 0，输出语义化版本号', async () => {
     const r = await runCli(['--version'])
     expect(r.code).toBe(0)
-    expect(r.stdout.trim()).toMatch(/^\d+\.\d+\.\d+$/)
+    expect(r.stdout.trim()).toBe(packageJson.version)
   })
 
   it('--help → exit 0，列出四大命令组', async () => {
@@ -50,7 +53,7 @@ describe('e2e smoke（无后端依赖）', () => {
     expect(e.data).toEqual({ loggedOut: true, profile: 'local' })
     expect(Array.isArray(e.warnings)).toBe(true)
     expect(e.error).toBeNull()
-    expect(e.meta.version).toMatch(/^\d+\.\d+\.\d+$/)
+    expect(e.meta.version).toBe(packageJson.version)
     expect(typeof e.meta.elapsedMs).toBe('number')
   })
 

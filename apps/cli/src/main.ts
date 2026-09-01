@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { Command } from 'commander'
+import { createRequire } from 'node:module'
 import { registerAuthCommand, GlobalOpts } from './commands/auth.js'
 import { registerMenuCommand } from './commands/menu.js'
 import { registerDictCommand } from './commands/dict.js'
@@ -7,7 +8,8 @@ import { registerConfigCommand } from './commands/config.js'
 import { registerTenantCommand } from './commands/tenant.js'
 import { registerRoleUserPermissionCommands } from './commands/role-user.js'
 
-const version = '1.2.0'
+const packageJson = createRequire(import.meta.url)('../package.json') as { version: string }
+const version = packageJson.version
 
 const program = new Command()
 
@@ -20,7 +22,10 @@ program
   .option('--base-url <url>', '覆盖后端地址（不含 /admin-api）')
   .option('--api-url <path>', '覆盖 API 前缀（默认 /admin-api）')
   .option('--tenant-id <id>', '覆盖租户 id')
-  .option('--visit-tenant-id <id>', '跨租户访问头：请求以"访问租户"身份落到目标租户（需登录用户持 system:tenant:visit 权限）；0 = 显式不发送')
+  .option(
+    '--visit-tenant-id <id>',
+    '跨租户访问头：请求以"访问租户"身份落到目标租户（需登录用户持 system:tenant:visit 权限）；0 = 显式不发送'
+  )
   .option('--timeout <ms>', 'HTTP 超时毫秒数', undefined as unknown as string)
   .option('--verbose', 'stderr 输出详细日志（含请求进度）')
   .option('--quiet', 'stderr 仅输出错误')

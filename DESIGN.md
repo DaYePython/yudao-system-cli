@@ -855,17 +855,19 @@ description: >
 
 ### 10.3 lint / format / CI
 
-- eslint + prettier，CI 三个 job：lint / unit / e2e-smoke（契约层 nightly 单独 job）；
+- eslint + prettier；GitHub Actions 当前包含 `lint`、Node 20/22 矩阵的 `test`，以及仅通过 `workflow_dispatch` 触发的 `contract` job；`test` 包含单测和无需后端的 E2E smoke，契约测试在后端不可达时自动 skip；
 - Node 矩阵：20 / 22；
 - 覆盖率：core 包 statements ≥ 85%（menu-tree 解析与 errors 注册表要求 100% 分支覆盖）。
 
 ### 10.4 发布流程
 
-1. version bump + CHANGELOG 更新；
-2. `pnpm -r build && pnpm test`（含 e2e smoke）；
-3. bin smoke：`node apps/cli/dist/main.js --version` 与 `--help` 输出与文档快照比对；
-4. `npm publish`（apps/cli 包名 `yudao-system-cli`，bin 名 `yudao`）；
-5. 打 git tag `v<x.y.z>`，GitHub Release 附 CHANGELOG 段落。
+npm 发布由 `.github/workflows/publish.yml` 执行，只有推送 `v<x.y.z>` tag 才会触发，普通 main push 和 Pull Request 不会发布。启用前需在 GitHub 仓库 Actions Secret 中配置 npm granular publish token：`NPM_TOKEN`。
+
+1. 将 `packages/shared`、`packages/core`、`apps/cli` 三个 manifest 的版本统一更新，并更新 CHANGELOG；
+2. 创建并推送匹配的 `v<x.y.z>` tag；workflow 严格校验 tag 与三个 package version 一致；
+3. workflow 执行 `pnpm build`、`pnpm test`、`node apps/cli/dist/main.js --version` / `--help` 以及 CLI tarball 内容检查；
+4. 使用 pnpm workspace 依赖图按 `@yudao-cli/shared` → `@yudao-cli/core` → `yudao-system-cli` 顺序发布，`workspace:*` 会在打包时改写为实际版本，三个包均只发布 `dist`；
+5. CLI 包名为 `yudao-system-cli`，安装后提供 `yudao` bin。发布失败时不会继续上传后续包；已存在的同名同版本由 pnpm 跳过。
 
 ### 10.5 目录内开发纪律
 

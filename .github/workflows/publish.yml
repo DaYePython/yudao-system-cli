@@ -1,0 +1,95 @@
+name: Publish to npm
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout tagged source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify tag and package versions
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs')
+          const packages = [
+            'packages/shared/package.json',
+            'packages/core/package.json',
+            'apps/cli/package.json'
+          ]
+          const tag = process.env.TAG_NAME
+          const tagVersion = tag.startsWith('v') ? tag.slice(1) : ''
+          if (!/^\d+\.\d+\.\d+$/.test(tagVersion)) {
+            throw new Error(`Invalid release tag: ${tag}`)
+          }
+          for (const file of packages) {
+            const manifest = JSON.parse(fs.readFileSync(file, 'utf8'))
+            if (manifest.version !== tagVersion) {
+              throw new Error(`${file} has version ${manifest.version}, expected ${tagVersion}`)
+            }
+          }
+          console.log(`Validated ${tag} for ${packages.length} packages`)
+          NODE
+
+      - name: Build packages
+        run: pnpm build
+
+      - name: Run tests
+        run: pnpm test
+
+      - name: Run CLI smoke checks
+        run: |
+          test "$(node apps/cli/dist/main.js --version)" = "${GITHUB_REF_NAME#v}"
+          node apps/cli/dist/main.js --help >/dev/null
+
+      - name: Verify CLI package tarball
+        run: |
+          PACK_DIR="$RUNNER_TEMP/yudao-cli-pack"
+          mkdir -p "$PACK_DIR"
+          pnpm --filter yudao-system-cli pack --pack-destination "$PACK_DIR"
+          TARBALL="$(find "$PACK_DIR" -maxdepth 1 -type f -name '*.tgz' -print -quit)"
+          test -n "$TARBALL"
+          tar -tzf "$TARBALL" | grep -Fx 'package/dist/main.js'
+          tar -tzf "$TARBALL" | grep -F 'package/dist/commands/'
+          tar -tzf "$TARBALL" | grep -F 'package/dist/render/'
+          tar -xOf "$TARBALL" package/package.json > "$RUNNER_TEMP/yudao-cli-package.json"
+          node - "$RUNNER_TEMP/yudao-cli-package.json" <<'NODE'
+          const fs = require('node:fs')
+          const manifest = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'))
+          if (manifest.version !== process.env.GITHUB_REF_NAME.slice(1)) {
+            throw new Error(`Packed version mismatch: ${manifest.version}`)
+          }
+          const dependencies = Object.values(manifest.dependencies ?? {})
+          if (dependencies.some((dependency) => dependency.startsWith('workspace:'))) {
+            throw new Error('Packed manifest still contains workspace dependencies')
+          }
+          NODE
+
+      - name: Publish packages
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: pnpm -r --filter 'yudao-system-cli...' publish --no-git-checks --access public

@@ -65,6 +65,20 @@ pnpm test            # 单测 + e2e smoke（无后端依赖）
 pnpm test:contract   # 契约测试：CLI 对本地 48080 全链路实测（YUDAO_CONTRACT_TEST=1，见 DESIGN.md §10.2）
 ```
 
+## 发布到 npm
+
+GitHub Actions 只会在推送匹配 `vX.Y.Z` 的 tag 时发布，不会因普通 push 或 Pull Request 发布。首次启用前，在 npm 创建具有发布权限的 granular access token，并在 GitHub 仓库的 **Settings → Secrets and variables → Actions** 中保存为 `NPM_TOKEN`。
+
+发布前将 `apps/cli`、`packages/core`、`packages/shared` 的版本统一更新，并同步更新 `CHANGELOG.md`，然后推送对应 tag：
+
+```bash
+# 例如三个 package.json 都更新为 1.2.0 后
+git tag v1.2.0
+git push origin v1.2.0
+```
+
+workflow 会依次发布 `@yudao-cli/shared`、`@yudao-cli/core` 和 `yudao-system-cli`，并在上传前执行构建、测试、bin smoke 和 npm tarball 内容校验。CLI 安装后可直接使用 `yudao` 命令。
+
 ## 结构
 
 ```
